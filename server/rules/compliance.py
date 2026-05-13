@@ -1,8 +1,7 @@
-"""Static automotive safety and compliance checks.
+"""汽车软件安全与合规静态检查。
 
-The rules here intentionally cover high-signal, easy-to-detect violations.
-They are not a substitute for a certified analyzer, but they give the agent
-workflow deterministic guardrails before LLM review.
+这里的规则只覆盖高信号、容易确定性识别的问题。它们不能替代认证级静态分析器，
+但可以在 LLM 审查前为工作流提供稳定的护栏。
 """
 import re
 from dataclasses import dataclass
@@ -29,7 +28,7 @@ class ComplianceRule:
 
 
 def run_compliance_checks(code: str, language: str) -> List[ComplianceIssue]:
-    """Run static compliance checks for the requested language."""
+    """按语言运行静态合规检查。"""
 
     normalized = language.lower()
     if normalized in {"c", "h"}:
@@ -50,7 +49,7 @@ def _line_number(code: str, start_index: int) -> int:
 
 
 def _strip_comments_and_strings(code: str) -> str:
-    """Remove comments and string bodies while preserving line positions."""
+    """移除注释和字符串内容，同时保留行号位置。"""
 
     result = []
     i = 0
@@ -189,7 +188,7 @@ def _c_recursion_check(code: str) -> Iterable[ComplianceIssue]:
             yield ComplianceIssue(
                 rule_id="MISRA-C:17.2",
                 severity=ReviewSeverity.ERROR,
-                message="Recursive function calls are prohibited by MISRA C.",
+                message="MISRA C 禁止递归函数调用。",
                 line_number=_line_number(cleaned, body_start + call_match.start())
             )
 
@@ -210,7 +209,7 @@ def _c_file_scope_mutable_state_check(code: str) -> Iterable[ComplianceIssue]:
             yield ComplianceIssue(
                 rule_id="MISRA-C:8.7",
                 severity=ReviewSeverity.WARNING,
-                message="Avoid mutable global or file-scope variables unless they are required and documented.",
+                message="避免可变全局变量或文件作用域变量，除非确有必要并已文档化。",
                 line_number=line_number
             )
 
@@ -242,7 +241,7 @@ def _unbounded_loop_check(code: str) -> Iterable[ComplianceIssue]:
             yield ComplianceIssue(
                 rule_id="ISO26262-SW:CONTROL-FLOW-01",
                 severity=ReviewSeverity.ERROR,
-                message="Unbounded loop lacks timeout, watchdog service, deadline check, or explicit exit path.",
+                message="无界循环缺少超时、看门狗喂狗、deadline 检查或明确退出路径。",
                 line_number=_line_number(cleaned, match.start())
             )
 
@@ -275,7 +274,7 @@ def _firmware_update_signature_check(code: str) -> Iterable[ComplianceIssue]:
             yield ComplianceIssue(
                 rule_id="UNECE-R156:SOFTWARE-INTEGRITY-01",
                 severity=ReviewSeverity.CRITICAL,
-                message="Firmware/OTA update path lacks visible authenticity or integrity verification.",
+                message="固件/OTA 更新路径缺少可见的真实性或完整性校验。",
                 line_number=_line_number(cleaned, match.start())
             )
 
@@ -314,7 +313,7 @@ def _can_payload_bounds_check(code: str) -> Iterable[ComplianceIssue]:
             yield ComplianceIssue(
                 rule_id="ISO26262-CAN:PAYLOAD-BOUNDS-01",
                 severity=ReviewSeverity.ERROR,
-                message="CAN send/pack path should validate pointer inputs and DLC/payload length before use.",
+                message="CAN 发送/打包路径应在使用前校验指针输入和 DLC/payload 长度。",
                 line_number=_line_number(cleaned, match.start())
             )
 
@@ -328,7 +327,7 @@ def _hardcoded_secret_check(code: str) -> Iterable[ComplianceIssue]:
         yield ComplianceIssue(
             rule_id="ISO21434:SEC-CREDENTIAL-01",
             severity=ReviewSeverity.CRITICAL,
-            message="Hardcoded credentials or secrets are prohibited in vehicle software.",
+            message="车载软件禁止硬编码凭证或密钥。",
             line_number=_line_number(code, match.start())
         )
 
@@ -343,7 +342,7 @@ def _debug_bypass_check(code: str) -> Iterable[ComplianceIssue]:
         yield ComplianceIssue(
             rule_id="ISO21434:SEC-BYPASS-01",
             severity=ReviewSeverity.CRITICAL,
-            message="Authentication bypass, debug unlock, or backdoor marker found.",
+            message="发现认证绕过、调试解锁或后门标记。",
             line_number=_line_number(cleaned, match.start())
         )
 
@@ -354,7 +353,7 @@ def _assert_in_runtime_check(code: str) -> Iterable[ComplianceIssue]:
         yield ComplianceIssue(
             rule_id="ISO26262-SW:DEFENSIVE-01",
             severity=ReviewSeverity.WARNING,
-            message="Do not rely on assert for runtime safety handling; use explicit checks and safe-state behavior.",
+            message="运行时安全处理不应依赖 assert，应使用显式检查和安全状态行为。",
             line_number=_line_number(cleaned, match.start())
         )
 
@@ -364,15 +363,15 @@ C_RULES = [
         "MISRA-C:21.3",
         "MISRA C 2012",
         ReviewSeverity.ERROR,
-        "Dynamic memory allocation is prohibited.",
+        "禁止动态内存分配。",
         _function_call_checker(
             "MISRA-C:21.3",
             ReviewSeverity.ERROR,
             {
-                "malloc": "dynamic memory allocation is prohibited",
-                "calloc": "dynamic memory allocation is prohibited",
-                "realloc": "dynamic memory allocation is prohibited",
-                "free": "dynamic memory release is prohibited",
+                "malloc": "禁止动态内存分配",
+                "calloc": "禁止动态内存分配",
+                "realloc": "禁止动态内存分配",
+                "free": "禁止动态内存释放",
             }
         )
     ),
@@ -380,17 +379,17 @@ C_RULES = [
         "MISRA-C:21.6",
         "MISRA C 2012",
         ReviewSeverity.ERROR,
-        "Unsafe C library calls must not be used.",
+        "禁止使用高风险 C 库函数。",
         _function_call_checker(
             "MISRA-C:21.6",
             ReviewSeverity.ERROR,
             {
-                "strcpy": "use a bounded copy with explicit length checks",
-                "strcat": "use bounded concatenation with explicit capacity checks",
-                "sprintf": "use snprintf with explicit capacity checks",
-                "gets": "gets cannot bound input and must not be used",
-                "memcpy": "prefer explicit bounded loops in safety-critical C",
-                "memset": "prefer explicit initialization loops in safety-critical C",
+                "strcpy": "应使用带显式长度检查的有界拷贝",
+                "strcat": "应使用带显式容量检查的有界拼接",
+                "sprintf": "应使用带显式容量检查的 snprintf",
+                "gets": "gets 无法限制输入长度，禁止使用",
+                "memcpy": "安全关键 C 代码中优先使用显式有界循环",
+                "memset": "安全关键 C 代码中优先使用显式初始化循环",
             }
         )
     ),
@@ -398,76 +397,76 @@ C_RULES = [
         "MISRA-C:17.2",
         "MISRA C 2012",
         ReviewSeverity.ERROR,
-        "Recursive calls are prohibited.",
+        "禁止递归调用。",
         _c_recursion_check
     ),
     ComplianceRule(
         "MISRA-C:11.5",
         "MISRA C 2012",
         ReviewSeverity.WARNING,
-        "Casting from void pointer reduces type safety.",
+        "从 void 指针转换会降低类型安全。",
         _regex_checker(
             "MISRA-C:11.5",
             ReviewSeverity.WARNING,
             r"\([A-Za-z_][\w\s\*]*\*\)\s*(?:malloc|calloc|realloc|\w+)",
-            "Avoid casts from void pointer or untyped pointer expressions."
+            "避免从 void 指针或无类型指针表达式进行转换。"
         )
     ),
     ComplianceRule(
         "MISRA-C:8.7",
         "MISRA C 2012",
         ReviewSeverity.WARNING,
-        "File-scope mutable state should be minimized.",
+        "应尽量减少文件作用域可变状态。",
         _c_file_scope_mutable_state_check
     ),
     ComplianceRule(
         "ISO26262-SW:CONTROL-FLOW-01",
         "ISO 26262-6",
         ReviewSeverity.ERROR,
-        "Safety loops need bounded execution or supervision.",
+        "安全循环需要有界执行或监督机制。",
         _unbounded_loop_check
     ),
     ComplianceRule(
         "ISO26262-SW:DEFENSIVE-01",
         "ISO 26262-6",
         ReviewSeverity.WARNING,
-        "Runtime safety handling must not depend on assert.",
+        "运行时安全处理不能依赖 assert。",
         _assert_in_runtime_check
     ),
     ComplianceRule(
         "ISO26262-CAN:PAYLOAD-BOUNDS-01",
         "ISO 26262 / CAN safety practice",
         ReviewSeverity.ERROR,
-        "CAN send paths need pointer and payload bounds validation.",
+        "CAN 发送路径需要指针和 payload 边界校验。",
         _can_payload_bounds_check
     ),
     ComplianceRule(
         "ISO21434:SEC-CREDENTIAL-01",
         "ISO/SAE 21434",
         ReviewSeverity.CRITICAL,
-        "Vehicle software must not hardcode credentials.",
+        "车载软件不得硬编码凭证。",
         _hardcoded_secret_check
     ),
     ComplianceRule(
         "ISO21434:SEC-BYPASS-01",
         "ISO/SAE 21434",
         ReviewSeverity.CRITICAL,
-        "Vehicle software must not include authentication bypass markers.",
+        "车载软件不得包含认证绕过标记。",
         _debug_bypass_check
     ),
     ComplianceRule(
         "ISO21434:CRYPTO-01",
         "ISO/SAE 21434",
         ReviewSeverity.ERROR,
-        "Weak crypto and non-secure randomness are prohibited.",
+        "禁止弱加密和非安全随机数。",
         _function_call_checker_for_rule(
             "ISO21434:CRYPTO-01",
             ReviewSeverity.ERROR,
             {
-                "md5": "MD5 is not acceptable for security decisions",
-                "sha1": "SHA-1 is not acceptable for security decisions",
-                "rand": "rand is not suitable for security or safety-critical randomness",
-                "srand": "srand/rand is not suitable for security or safety-critical randomness",
+                "md5": "安全决策中不可接受 MD5",
+                "sha1": "安全决策中不可接受 SHA-1",
+                "rand": "rand 不适用于安全或安全关键随机数",
+                "srand": "srand/rand 不适用于安全或安全关键随机数",
             }
         )
     ),
@@ -475,7 +474,7 @@ C_RULES = [
         "UNECE-R156:SOFTWARE-INTEGRITY-01",
         "UNECE R156",
         ReviewSeverity.CRITICAL,
-        "OTA and firmware updates require authenticity and integrity checks.",
+        "OTA 和固件更新必须进行真实性和完整性校验。",
         _firmware_update_signature_check
     ),
 ]
@@ -486,27 +485,27 @@ CPP_RULES = [
         "AUTOSAR-M18-4-1",
         "AUTOSAR C++14",
         ReviewSeverity.ERROR,
-        "Dynamic heap allocation should not be used directly.",
+        "不应直接使用动态堆分配。",
         _regex_checker(
             "AUTOSAR-M18-4-1",
             ReviewSeverity.ERROR,
             r"\b(?:new|delete)\b",
-            "Avoid direct new/delete; use RAII containers or smart-pointer factories."
+            "避免直接 new/delete；使用 RAII 容器或智能指针工厂。"
         )
     ),
     ComplianceRule(
         "AUTOSAR-A18-5-2",
         "AUTOSAR C++14",
         ReviewSeverity.ERROR,
-        "C allocation APIs must not be used in C++.",
+        "C++ 中不得使用 C 内存分配 API。",
         _function_call_checker(
             "AUTOSAR-A18-5-2",
             ReviewSeverity.ERROR,
             {
-                "malloc": "use RAII containers or smart pointers instead",
-                "calloc": "use RAII containers or smart pointers instead",
-                "realloc": "use RAII containers or smart pointers instead",
-                "free": "use RAII containers or smart pointers instead",
+                "malloc": "应改用 RAII 容器或智能指针",
+                "calloc": "应改用 RAII 容器或智能指针",
+                "realloc": "应改用 RAII 容器或智能指针",
+                "free": "应改用 RAII 容器或智能指针",
             }
         )
     ),
@@ -514,91 +513,91 @@ CPP_RULES = [
         "AUTOSAR-A5-2-2",
         "AUTOSAR C++14",
         ReviewSeverity.ERROR,
-        "C-style casts are prohibited.",
+        "禁止 C 风格类型转换。",
         _regex_checker(
             "AUTOSAR-A5-2-2",
             ReviewSeverity.ERROR,
             r"\([A-Za-z_][\w:\s<>,\*&]*\)\s*[A-Za-z_0-9]",
-            "Use static_cast, const_cast, or another explicit C++ cast form."
+            "使用 static_cast、const_cast 或其他显式 C++ 转换形式。"
         )
     ),
     ComplianceRule(
         "AUTOSAR-A18-1-1",
         "AUTOSAR C++14",
         ReviewSeverity.WARNING,
-        "Raw arrays should be replaced by std::array or std::vector.",
+        "裸数组应替换为 std::array 或 std::vector。",
         _regex_checker(
             "AUTOSAR-A18-1-1",
             ReviewSeverity.WARNING,
             r"\b(?:std::)?(?:uint\d+_t|int\d+_t|int|char|float|double|bool)\s+[A-Za-z_]\w*\s*\[[^\]]+\]",
-            "Prefer std::array or std::vector over C-style arrays."
+            "优先使用 std::array 或 std::vector 替代 C 风格数组。"
         )
     ),
     ComplianceRule(
         "AUTOSAR-A4-10-2",
         "AUTOSAR C++14",
         ReviewSeverity.WARNING,
-        "NULL should not be used.",
+        "不应使用 NULL。",
         _regex_checker(
             "AUTOSAR-A4-10-2",
             ReviewSeverity.WARNING,
             r"\bNULL\b",
-            "Use nullptr instead of NULL."
+            "使用 nullptr 替代 NULL。"
         )
     ),
     ComplianceRule(
         "AUTOSAR-A7-1-1",
         "AUTOSAR C++14",
         ReviewSeverity.INFO,
-        "Use constexpr for compile-time constants.",
+        "编译期常量应使用 constexpr。",
         _regex_checker(
             "AUTOSAR-A7-1-1",
             ReviewSeverity.INFO,
             r"(?m)^\s*#define\s+[A-Za-z_]\w+\s+",
-            "Prefer constexpr or scoped enum constants over preprocessor macros."
+            "优先使用 constexpr 或作用域枚举常量替代预处理宏。"
         )
     ),
     ComplianceRule(
         "ISO26262-SW:CONTROL-FLOW-01",
         "ISO 26262-6",
         ReviewSeverity.ERROR,
-        "Safety loops need bounded execution or supervision.",
+        "安全循环需要有界执行或监督机制。",
         _unbounded_loop_check
     ),
     ComplianceRule(
         "ISO26262-SW:DEFENSIVE-01",
         "ISO 26262-6",
         ReviewSeverity.WARNING,
-        "Runtime safety handling must not depend on assert.",
+        "运行时安全处理不能依赖 assert。",
         _assert_in_runtime_check
     ),
     ComplianceRule(
         "ISO21434:SEC-CREDENTIAL-01",
         "ISO/SAE 21434",
         ReviewSeverity.CRITICAL,
-        "Vehicle software must not hardcode credentials.",
+        "车载软件不得硬编码凭证。",
         _hardcoded_secret_check
     ),
     ComplianceRule(
         "ISO21434:SEC-BYPASS-01",
         "ISO/SAE 21434",
         ReviewSeverity.CRITICAL,
-        "Vehicle software must not include authentication bypass markers.",
+        "车载软件不得包含认证绕过标记。",
         _debug_bypass_check
     ),
     ComplianceRule(
         "ISO21434:CRYPTO-01",
         "ISO/SAE 21434",
         ReviewSeverity.ERROR,
-        "Weak crypto and non-secure randomness are prohibited.",
+        "禁止弱加密和非安全随机数。",
         _function_call_checker_for_rule(
             "ISO21434:CRYPTO-01",
             ReviewSeverity.ERROR,
             {
-                "md5": "MD5 is not acceptable for security decisions",
-                "sha1": "SHA-1 is not acceptable for security decisions",
-                "rand": "rand is not suitable for security or safety-critical randomness",
-                "srand": "srand/rand is not suitable for security or safety-critical randomness",
+                "md5": "安全决策中不可接受 MD5",
+                "sha1": "安全决策中不可接受 SHA-1",
+                "rand": "rand 不适用于安全或安全关键随机数",
+                "srand": "srand/rand 不适用于安全或安全关键随机数",
             }
         )
     ),
@@ -606,7 +605,7 @@ CPP_RULES = [
         "UNECE-R156:SOFTWARE-INTEGRITY-01",
         "UNECE R156",
         ReviewSeverity.CRITICAL,
-        "OTA and firmware updates require authenticity and integrity checks.",
+        "OTA 和固件更新必须进行真实性和完整性校验。",
         _firmware_update_signature_check
     ),
 ]

@@ -87,12 +87,12 @@ class MockLLMClient:
         prompt_lower = prompt.lower()
 
         if '"issues"' in prompt or "issues" in prompt_lower:
-            return '{"issues": [], "summary": "Mock review passed."}'
+            return '{"issues": [], "summary": "Mock 审查通过。"}'
 
         if '"decision"' in prompt or "approve|reject|abandon" in prompt_lower:
             return (
                 '{"decision": "APPROVE", '
-                '"reason": "Mock review found no blocking issues.", '
+                '"reason": "Mock 审查未发现阻塞问题。", '
                 '"suggestions": []}'
             )
 
