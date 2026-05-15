@@ -40,6 +40,28 @@ class Review:
 
 
 @dataclass
+class ProtocolFinding:
+    """协议专家产生的一条结构化检查项或发现。"""
+
+    protocol: str
+    check_id: str
+    category: str
+    severity: ReviewSeverity
+    message: str
+    recommendation: str
+    source: str = "CAN/LIN Protocol Expert"
+    line_number: Optional[int] = None
+    timestamp: str = field(default_factory=lambda: datetime.now().isoformat())
+
+    def __str__(self) -> str:
+        line_info = f" (Line {self.line_number})" if self.line_number else ""
+        return (
+            f"[{self.severity.value.upper()}] {self.protocol}:{self.check_id}"
+            f"{line_info} {self.message} -> {self.recommendation}"
+        )
+
+
+@dataclass
 class State:
     """一次工作流运行中传递给所有智能体的共享状态。"""
 
@@ -52,6 +74,7 @@ class State:
 
     reviews: List[Review] = field(default_factory=list)
     architect_suggestions: List[str] = field(default_factory=list)
+    protocol_findings: List[ProtocolFinding] = field(default_factory=list)
 
     status: WorkflowStatus = WorkflowStatus.DRAFTING
     iteration_count: int = 0
@@ -75,6 +98,17 @@ class State:
 
         self.reviews.append(review)
         self.updated_at = datetime.now().isoformat()
+
+    def add_protocol_finding(self, finding: ProtocolFinding) -> None:
+        """追加一条协议专家结构化检查项，避免重复写入。"""
+
+        exists = any(
+            item.protocol == finding.protocol and item.check_id == finding.check_id
+            for item in self.protocol_findings
+        )
+        if not exists:
+            self.protocol_findings.append(finding)
+            self.updated_at = datetime.now().isoformat()
 
     def clear_reviews(self) -> None:
         """在新一轮审查前清空旧审查意见。"""
@@ -124,4 +158,15 @@ class State:
         lines = ["审查意见:"]
         for index, review in enumerate(self.reviews, 1):
             lines.append(f"{index}. {review}")
+        return "\n".join(lines)
+
+    def get_protocol_findings_summary(self) -> str:
+        """以展示文本形式返回协议专家结构化检查项。"""
+
+        if not self.protocol_findings:
+            return "无协议专家检查项。"
+
+        lines = ["协议专家检查项:"]
+        for index, finding in enumerate(self.protocol_findings, 1):
+            lines.append(f"{index}. {finding}")
         return "\n".join(lines)

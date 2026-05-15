@@ -67,7 +67,15 @@ class Orchestrator:
             if state.status == WorkflowStatus.DRAFTING:
                 print("\n[阶段 0] CAN/LIN 协议专家建议")
                 print("-" * 60)
+                finding_count_before = len(state.protocol_findings)
                 state = self.protocol_expert.process(state)
+                new_findings = state.protocol_findings[finding_count_before:]
+                if new_findings:
+                    print(state.get_protocol_findings_summary())
+                    self.logger.log_protocol_findings(
+                        self.protocol_expert.name,
+                        new_findings
+                    )
 
                 print("\n[阶段 1] 代码生成")
                 print("-" * 60)

@@ -48,6 +48,28 @@ class WorkflowLogger:
             f"**生成代码**:\n```{self.language}\n{code}\n```\n\n"
         )
 
+    def log_protocol_findings(self, agent_name: str, findings: list) -> None:
+        """记录协议专家产生的结构化检查项。"""
+
+        if not findings:
+            return
+
+        content = (
+            "### 阶段 0：CAN/LIN 协议专家检查项\n\n"
+            f"**智能体**: {agent_name}\n\n"
+            "**检查项**:\n\n"
+        )
+        for index, finding in enumerate(findings, 1):
+            severity = getattr(getattr(finding, "severity", None), "value", "info")
+            content += (
+                f"{index}. [{severity.upper()}] "
+                f"{finding.protocol}:{finding.check_id} "
+                f"({finding.category}) {finding.message}\n"
+                f"   建议: {finding.recommendation}\n"
+            )
+        content += "\n"
+        self._write(content)
+
     def log_safety_review(self, agent_name: str, issues: list, passed: bool) -> None:
         status = "通过" if passed else f"未通过（{len(issues)} 条问题）"
         content = (
