@@ -3,6 +3,4 @@ uvicorn==0.24.0
 pydantic==2.5.0
 python-multipart==0.0.6
 httpx==0.24.1
-
-# Sprint 2: LLM 支持
 openai>=1.0.0

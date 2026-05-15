@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>V-Pilot 控制台</title>
+    <style>
+        :root {
+            --bg: #f3efe6;
+            --panel: #fffaf1;
+            --panel-strong: #fffdf8;
+            --line: #d8cdb8;
+            --text: #1d1a16;
+            --muted: #6d665b;
+            --accent: #1f5f5b;
+            --accent-2: #b15c2d;
+            --danger: #a33a2f;
+            --ok: #2f6e52;
+            --shadow: 0 18px 40px rgba(54, 42, 24, 0.12);
+            --radius: 18px;
+            --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+            --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: var(--sans);
+            color: var(--text);
+            background:
+                radial-gradient(circle at top left, rgba(177, 92, 45, 0.12), transparent 32%),
+                radial-gradient(circle at bottom right, rgba(31, 95, 91, 0.14), transparent 28%),
+                linear-gradient(180deg, #f8f4ec 0%, #eee6d7 100%);
+            min-height: 100vh;
+        }
+
+        .shell {
+            max-width: 1540px;
+            margin: 0 auto;
+            padding: 28px;
+        }
+
+        .hero {
+            display: grid;
+            grid-template-columns: 1.55fr 1fr;
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+
+        .hero-card,
+        .panel {
+            background: var(--panel);
+            border: 1px solid rgba(216, 205, 184, 0.9);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        .hero-card {
+            padding: 26px 28px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-card::after {
+            content: "";
+            position: absolute;
+            right: -28px;
+            top: -36px;
+            width: 180px;
+            height: 180px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, rgba(31, 95, 91, 0.2), rgba(177, 92, 45, 0.1));
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 14px;
+        }
+
+        h1 {
+            margin: 0 0 10px;
+            font-size: 34px;
+            line-height: 1.1;
+        }
+
+        .hero p {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.65;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .stat {
+            background: rgba(255, 253, 248, 0.88);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 14px 16px;
+        }
+
+        .stat strong {
+            display: block;
+            font-size: 22px;
+            margin-bottom: 4px;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 420px 1fr;
+            gap: 18px;
+        }
+
+        .panel {
+            padding: 18px;
+        }
+
+        .panel h2 {
+            margin: 0 0 14px;
+            font-size: 18px;
+        }
+
+        .stack {
+            display: grid;
+            gap: 18px;
+        }
+
+        .field {
+            display: grid;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .split {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        label {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        input,
+        select,
+        textarea,
+        button {
+            font: inherit;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 12px 14px;
+            background: var(--panel-strong);
+            color: var(--text);
+            outline: none;
+            transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            border-color: rgba(31, 95, 91, 0.65);
+            box-shadow: 0 0 0 4px rgba(31, 95, 91, 0.1);
+        }
+
+        textarea {
+            min-height: 140px;
+            resize: vertical;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            border: none;
+            border-radius: 999px;
+            padding: 11px 18px;
+            cursor: pointer;
+            transition: transform 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+        }
+
+        button.primary {
+            background: linear-gradient(135deg, var(--accent), #2d8179);
+            color: white;
+            box-shadow: 0 12px 24px rgba(31, 95, 91, 0.2);
+        }
+
+        button.secondary {
+            background: #e9decd;
+            color: var(--text);
+        }
+
+        button.ghost {
+            background: transparent;
+            color: var(--accent);
+            border: 1px solid var(--line);
+        }
+
+        button.warn {
+            background: rgba(177, 92, 45, 0.12);
+            color: var(--accent-2);
+            border: 1px solid rgba(177, 92, 45, 0.25);
+        }
+
+        .status-card {
+            background: linear-gradient(180deg, rgba(255, 250, 241, 0.94), rgba(250, 245, 236, 0.88));
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 14px 16px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 12px;
+            border-radius: 999px;
+            background: rgba(31, 95, 91, 0.12);
+            color: var(--accent);
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .status-badge.error {
+            background: rgba(163, 58, 47, 0.12);
+            color: var(--danger);
+        }
+
+        .status-badge.success {
+            background: rgba(47, 110, 82, 0.12);
+            color: var(--ok);
+        }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .meta-item {
+            background: rgba(255, 255, 255, 0.65);
+            border: 1px solid rgba(216, 205, 184, 0.8);
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+
+        .meta-item span {
+            display: block;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+        .tab {
+            background: #efe3d0;
+            color: var(--text);
+            padding: 9px 14px;
+            border-radius: 999px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .tab.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .toolbar input {
+            max-width: 300px;
+        }
+
+        .code-view,
+        .text-view {
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: #1d1e23;
+            color: #f8f3e8;
+            font-family: var(--mono);
+            font-size: 13px;
+            line-height: 1.6;
+            padding: 18px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            min-height: 340px;
+            max-height: 720px;
+            overflow: auto;
+        }
+
+        .text-view.light {
+            background: #fffdf8;
+            color: var(--text);
+            font-family: var(--sans);
+            border: 1px solid var(--line);
+        }
+
+        mark {
+            background: rgba(177, 92, 45, 0.28);
+            color: inherit;
+            padding: 0 2px;
+            border-radius: 4px;
+        }
+
+        .review-list,
+        .artifact-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .review-item,
+        .artifact-item {
+            border: 1px solid var(--line);
+            background: rgba(255, 253, 248, 0.86);
+            border-radius: 14px;
+            padding: 12px 14px;
+        }
+
+        .review-item strong,
+        .artifact-item strong {
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .review-item small,
+        .artifact-item small {
+            color: var(--muted);
+        }
+
+        .artifact-actions {
+            margin-top: 10px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .inline-message {
+            margin-top: 8px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .inline-message.error {
+            color: var(--danger);
+        }
+
+        .section-label {
+            margin: 18px 0 10px;
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        @media (max-width: 1120px) {
+            .hero,
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .stats,
+            .meta-grid,
+            .split {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <section class="hero">
+            <div class="hero-card">
+                <div class="eyebrow">V-Pilot 控制台</div>
+                <h1>接入模型、生成代码、浏览日志</h1>
+                <p>你可以在这里配置 API Key、选择模型、发起多智能体生成，并查看已有代码产物和工作流日志。</p>
+                <div class="stats">
+                    <div class="stat">
+                        <strong id="stat-config">未读取</strong>
+                        <span class="muted">模型配置状态</span>
+                    </div>
+                    <div class="stat">
+                        <strong id="stat-artifacts">0</strong>
+                        <span class="muted">本地产物文件数</span>
+                    </div>
+                    <div class="stat">
+                        <strong id="stat-last">未生成</strong>
+                        <span class="muted">最近任务状态</span>
+                    </div>
+                    <div class="stat">
+                        <strong id="stat-open-issues">0</strong>
+                        <span class="muted">当前活动问题数</span>
+                    </div>
+                </div>
+            </div>
+            <div class="panel">
+                <h2>快速说明</h2>
+                <div class="stack muted">
+                    <div>1. 在“模型接入”里填写 `API Key / Base URL / Model`，配置只保存到本机用户目录，不写入仓库。</div>
+                    <div>2. 在“生成任务”里输入需求或代码片段，直接发起 `/api/generate`。</div>
+                    <div>3. 在右侧查看生成代码、协议检查项、当前问题、历史问题，以及已有 `log` / `output` 文件内容。</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="layout">
+            <div class="stack">
+                <div class="panel">
+                    <h2>模型接入</h2>
+                    <div class="field">
+                        <label for="apiKey">API Key</label>
+                        <input id="apiKey" type="password" placeholder="输入你的 LLM API Key">
+                    </div>
+                    <div class="field">
+                        <label for="baseUrl">Base URL</label>
+                        <input id="baseUrl" type="text" placeholder="https://api.openai.com/v1">
+                    </div>
+                    <div class="field">
+                        <label for="modelName">模型名称</label>
+                        <input id="modelName" type="text" placeholder="gpt-4">
+                    </div>
+                    <div class="actions">
+                        <button class="primary" id="saveSettingsBtn">保存配置</button>
+                        <button class="ghost" id="refreshSettingsBtn">重新读取</button>
+                    </div>
+                    <div class="inline-message" id="settingsMessage"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>生成任务</h2>
+                    <div class="split">
+                        <div class="field">
+                            <label for="language">语言</label>
+                            <select id="language">
+                                <option value="c">C</option>
+                                <option value="cpp">C++</option>
+                                <option value="python">Python</option>
+                                <option value="java">Java</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="samplePrompt">快速示例</label>
+                            <select id="samplePrompt">
+                                <option value="">手动输入</option>
+                                <option value="写一个符合 MISRA C 的 CAN 消息发送辅助函数。">CAN 消息发送辅助函数</option>
+                                <option value="实现一个 LIN PID 奇偶校验辅助函数。">LIN PID 奇偶校验辅助函数</option>
+                                <option value="写一个使用 Pydantic 的用户数据模型。">Pydantic 用户数据模型</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="context">上下文说明</label>
+                        <textarea id="context" placeholder="可选：补充项目上下文、已有接口约束、风格要求等"></textarea>
+                    </div>
+                    <div class="field">
+                        <label for="prompt">需求 / 代码输入</label>
+                        <textarea id="prompt" placeholder="例如：写一个符合 MISRA C 的 CAN 消息发送辅助函数。"></textarea>
+                    </div>
+                    <div class="actions">
+                        <button class="primary" id="generateBtn">开始生成</button>
+                        <button class="secondary" id="refreshArtifactsBtn">刷新产物列表</button>
+                        <button class="warn" id="clearResultBtn">清空当前结果</button>
+                    </div>
+                    <div class="inline-message" id="generateMessage"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>产物浏览</h2>
+                    <div class="field">
+                        <label for="artifactSearch">文件搜索</label>
+                        <input id="artifactSearch" type="text" placeholder="按文件名筛选日志或代码产物">
+                    </div>
+                    <div class="tabs">
+                        <div class="tab active" data-artifact-tab="logs">日志</div>
+                        <div class="tab" data-artifact-tab="outputs">代码产物</div>
+                    </div>
+                    <div class="tab-panel active" id="artifact-logs">
+                        <div class="artifact-list" id="logList"></div>
+                    </div>
+                    <div class="tab-panel" id="artifact-outputs">
+                        <div class="artifact-list" id="outputList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stack">
+                <div class="panel">
+                    <h2>任务状态</h2>
+                    <div class="status-card">
+                        <div class="status-badge" id="statusBadge">等待操作</div>
+                        <div class="muted" id="statusText">还没有开始生成任务。</div>
+                        <div class="meta-grid">
+                            <div class="meta-item">
+                                <span>会话 ID</span>
+                                <strong id="sessionId">-</strong>
+                            </div>
+                            <div class="meta-item">
+                                <span>迭代次数</span>
+                                <strong id="iterations">-</strong>
+                            </div>
+                            <div class="meta-item">
+                                <span>日志文件</span>
+                                <strong id="logFile">-</strong>
+                            </div>
+                            <div class="meta-item">
+                                <span>输出文件</span>
+                                <strong id="outputFile">-</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="tabs">
+                        <div class="tab active" data-main-tab="code">生成代码</div>
+                        <div class="tab" data-main-tab="reviews">审查与历史</div>
+                        <div class="tab" data-main-tab="protocol">协议检查项</div>
+                        <div class="tab" data-main-tab="artifact">文件内容</div>
+                    </div>
+
+                    <div class="tab-panel active" id="panel-code">
+                        <div class="toolbar">
+                            <input id="codeSearch" type="text" placeholder="在生成代码中搜索关键字">
+                            <button class="ghost" id="copyCodeBtn">复制代码</button>
+                            <button class="ghost" id="downloadCodeBtn">下载代码</button>
+                        </div>
+                        <div class="code-view" id="codeView">这里会显示生成的代码。</div>
+                    </div>
+
+                    <div class="tab-panel" id="panel-reviews">
+                        <div class="section-label">当前活动问题</div>
+                        <div class="review-list" id="reviewList"></div>
+                        <div class="section-label">历史问题</div>
+                        <div class="review-list" id="historyList"></div>
+                    </div>
+
+                    <div class="tab-panel" id="panel-protocol">
+                        <div class="review-list" id="protocolList"></div>
+                    </div>
+
+                    <div class="tab-panel" id="panel-artifact">
+                        <div class="toolbar">
+                            <input id="artifactContentSearch" type="text" placeholder="在文件内容中搜索关键字">
+                            <button class="ghost" id="copyArtifactBtn">复制内容</button>
+                            <button class="ghost" id="downloadArtifactBtn">下载文件</button>
+                        </div>
+                        <div class="text-view light" id="artifactView">选择左侧产物文件后，这里会显示内容。</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const state = {
+            settings: null,
+            artifacts: { logs: [], outputs: [] },
+            lastResult: null,
+            selectedArtifact: null,
+        };
+
+        const $ = (id) => document.getElementById(id);
+
+        function setMessage(id, text, isError = false) {
+            const el = $(id);
+            el.textContent = text || '';
+            el.className = isError ? 'inline-message error' : 'inline-message';
+        }
+
+        function escapeHtml(text) {
+            return String(text || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function highlightText(text, keyword) {
+            const safeText = escapeHtml(text);
+            if (!keyword) {
+                return safeText;
+            }
+            const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return safeText.replace(new RegExp(escapedKeyword, 'gi'), (match) => `<mark>${match}</mark>`);
+        }
+
+        function formatTimestamp(timestamp) {
+            if (!timestamp) return '-';
+            try {
+                return new Date(timestamp * 1000).toLocaleString('zh-CN');
+            } catch {
+                return String(timestamp);
+            }
+        }
+
+        function switchTabs(attr) {
+            document.querySelectorAll(`[data-${attr}]`).forEach((tab) => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll(`[data-${attr}]`).forEach((node) => node.classList.remove('active'));
+                    tab.classList.add('active');
+
+                    const value = tab.getAttribute(`data-${attr}`);
+                    if (attr === 'main-tab') {
+                        document.querySelectorAll('[id^="panel-"]').forEach((panel) => panel.classList.remove('active'));
+                        $(`panel-${value}`).classList.add('active');
+                    }
+                    if (attr === 'artifact-tab') {
+                        document.querySelectorAll('[id^="artifact-"]').forEach((panel) => panel.classList.remove('active'));
+                        $(`artifact-${value}`).classList.add('active');
+                    }
+                });
+            });
+        }
+
+        async function request(url, options = {}) {
+            const response = await fetch(url, {
+                headers: { 'Content-Type': 'application/json' },
+                ...options,
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.detail || data.message || `请求失败：${response.status}`);
+            }
+            return response.json();
+        }
+
+        async function copyText(text, successMessageTarget) {
+            if (!text) {
+                setMessage(successMessageTarget, '当前没有可复制的内容。', true);
+                return;
+            }
+            await navigator.clipboard.writeText(text);
+            setMessage(successMessageTarget, '内容已复制到剪贴板。');
+        }
+
+        function downloadText(filename, content) {
+            const blob = new Blob([content || ''], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function clearCurrentResult() {
+            state.lastResult = null;
+            $('codeView').textContent = '这里会显示生成的代码。';
+            $('reviewList').innerHTML = '';
+            $('historyList').innerHTML = '';
+            $('protocolList').innerHTML = '';
+            renderStatus(null);
+            setMessage('generateMessage', '当前结果已清空。');
+        }
+
+        async function loadSettings() {
+            const data = await request('/api/settings');
+            state.settings = data;
+            $('baseUrl').value = data.llm_base_url || '';
+            $('modelName').value = data.llm_model || '';
+            $('apiKey').value = '';
+            $('stat-config').textContent = data.llm_api_key_set ? '已配置' : '未配置';
+            setMessage(
+                'settingsMessage',
+                data.llm_api_key_set
+                    ? `当前已保存密钥：${data.llm_api_key_masked || '已设置'}`
+                    : '当前尚未保存 API Key。'
+            );
+        }
+
+        async function saveSettingsAction() {
+            const payload = {
+                llm_api_key: $('apiKey').value.trim(),
+                llm_base_url: $('baseUrl').value.trim(),
+                llm_model: $('modelName').value.trim(),
+            };
+
+            const data = await request('/api/settings', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            });
+            state.settings = data;
+            $('apiKey').value = '';
+            $('stat-config').textContent = data.llm_api_key_set ? '已配置' : '未配置';
+            setMessage('settingsMessage', '配置已保存到本机用户目录。');
+        }
+
+        async function loadArtifacts() {
+            const data = await request('/api/artifacts');
+            state.artifacts = data;
+            const total = (data.logs?.length || 0) + (data.outputs?.length || 0);
+            $('stat-artifacts').textContent = String(total);
+            renderArtifactList();
+        }
+
+        function getFilteredArtifacts(items) {
+            const keyword = $('artifactSearch').value.trim().toLowerCase();
+            if (!keyword) {
+                return items;
+            }
+            return items.filter((item) => item.name.toLowerCase().includes(keyword));
+        }
+
+        function renderArtifactList() {
+            renderArtifactSection('logList', getFilteredArtifacts(state.artifacts.logs || []), 'log');
+            renderArtifactSection('outputList', getFilteredArtifacts(state.artifacts.outputs || []), 'output');
+        }
+
+        function renderArtifactSection(targetId, items, kind) {
+            const target = $(targetId);
+            if (!items.length) {
+                target.innerHTML = '<div class="artifact-item"><strong>暂无文件</strong><small>当前筛选条件下没有可浏览的内容。</small></div>';
+                return;
+            }
+
+            target.innerHTML = items.map((item) => `
+                <div class="artifact-item">
+                    <strong>${item.name}</strong>
+                    <small>修改时间：${formatTimestamp(item.updated_at)} · 大小：${item.size} 字节</small>
+                    <div class="artifact-actions">
+                        <button class="ghost" onclick="openArtifact('${kind}', '${encodeURIComponent(item.name)}')">查看内容</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function openArtifact(kind, encodedName) {
+            const filename = decodeURIComponent(encodedName);
+            const data = await request(`/api/artifacts/${kind}/${encodeURIComponent(filename)}`);
+            state.selectedArtifact = data;
+            document.querySelectorAll('[data-main-tab]').forEach((tab) => tab.classList.remove('active'));
+            document.querySelector('[data-main-tab="artifact"]').classList.add('active');
+            document.querySelectorAll('[id^="panel-"]').forEach((panel) => panel.classList.remove('active'));
+            $('panel-artifact').classList.add('active');
+            renderArtifactContent();
+        }
+
+        function renderArtifactContent() {
+            const content = state.selectedArtifact?.content || '文件为空。';
+            const keyword = $('artifactContentSearch').value.trim();
+            $('artifactView').innerHTML = highlightText(content, keyword);
+        }
+
+        function renderStatus(result) {
+            const status = result?.status || 'idle';
+            const badge = $('statusBadge');
+            if (status === 'finished') {
+                badge.className = 'status-badge success';
+                badge.textContent = '当前状态：生成完成';
+            } else if (status === 'failed' || status === 'error') {
+                badge.className = 'status-badge error';
+                badge.textContent = `当前状态：${status}`;
+            } else if (status === 'idle') {
+                badge.className = 'status-badge';
+                badge.textContent = '等待操作';
+            } else {
+                badge.className = 'status-badge';
+                badge.textContent = `当前状态：${status}`;
+            }
+
+            $('statusText').textContent = result
+                ? '生成任务已完成，可以继续查看代码、审查意见和产物文件。'
+                : '还没有开始生成任务。';
+            $('sessionId').textContent = result?.session_id || '-';
+            $('iterations').textContent = result?.iterations ?? '-';
+            $('logFile').textContent = result?.log_file || '-';
+            $('outputFile').textContent = result?.output_file || '-';
+            $('stat-last').textContent = result?.status || '未生成';
+            $('stat-open-issues').textContent = String((result?.reviews || []).length);
+        }
+
+        function renderResult(result) {
+            state.lastResult = result;
+            renderStatus(result);
+            renderCodeView();
+
+            const reviews = result?.reviews || [];
+            $('reviewList').innerHTML = reviews.length
+                ? reviews.map((review) => `
+                    <div class="review-item">
+                        <strong>[${review.severity}] ${review.agent}</strong>
+                        <div>${review.message}</div>
+                        <small>行号：${review.line_number ?? '-'} · 首次出现迭代：${review.first_seen_iteration ?? '-'}</small>
+                    </div>
+                `).join('')
+                : '<div class="review-item"><strong>当前无阻塞审查意见</strong><small>本次生成结束后没有留下活动问题。</small></div>';
+
+            const history = result?.review_history || [];
+            $('historyList').innerHTML = history.length
+                ? history.map((review) => `
+                    <div class="review-item">
+                        <strong>历史问题 · ${review.agent}</strong>
+                        <div>${review.message}</div>
+                        <small>活动中：${review.active ? '是' : '否'} · 归档轮次：${review.archived_at_iteration ?? '-'} · 原因：${review.archive_reason ?? '-'} · 已解决轮次：${review.resolved_at_iteration ?? '-'}</small>
+                    </div>
+                `).join('')
+                : '<div class="review-item"><strong>暂无历史问题</strong><small>这里会显示返工过程中的问题生命周期。</small></div>';
+
+            const protocolFindings = result?.protocol_findings || [];
+            $('protocolList').innerHTML = protocolFindings.length
+                ? protocolFindings.map((finding) => `
+                    <div class="review-item">
+                        <strong>[${finding.severity}] ${finding.protocol} / ${finding.check_id}</strong>
+                        <div>${finding.message}</div>
+                        <small>${finding.category} · 建议：${finding.recommendation}</small>
+                    </div>
+                `).join('')
+                : '<div class="review-item"><strong>暂无协议检查项</strong><small>协议专家未命中 CAN / LIN 场景时，这里会为空。</small></div>';
+        }
+
+        function renderCodeView() {
+            const code = state.lastResult?.code || '这里会显示生成的代码。';
+            const keyword = $('codeSearch').value.trim();
+            $('codeView').innerHTML = highlightText(code, keyword);
+        }
+
+        async function generate() {
+            const payload = {
+                code: $('prompt').value.trim(),
+                language: $('language').value,
+                context: $('context').value.trim(),
+                llm_api_key: $('apiKey').value.trim(),
+                llm_base_url: $('baseUrl').value.trim(),
+                llm_model: $('modelName').value.trim(),
+            };
+
+            if (!payload.code) {
+                setMessage('generateMessage', '请先填写需求或代码输入。', true);
+                return;
+            }
+
+            setMessage('generateMessage', '正在生成，请稍候...');
+            const result = await request('/api/generate', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            });
+            renderResult(result);
+            await loadArtifacts();
+            setMessage('generateMessage', '生成完成，结果已刷新。');
+        }
+
+        async function init() {
+            switchTabs('main-tab');
+            switchTabs('artifact-tab');
+
+            $('samplePrompt').addEventListener('change', (event) => {
+                const value = event.target.value;
+                if (value) {
+                    $('prompt').value = value;
+                }
+            });
+
+            $('artifactSearch').addEventListener('input', renderArtifactList);
+            $('codeSearch').addEventListener('input', renderCodeView);
+            $('artifactContentSearch').addEventListener('input', renderArtifactContent);
+
+            $('copyCodeBtn').addEventListener('click', async () => {
+                await copyText(state.lastResult?.code || '', 'generateMessage');
+            });
+
+            $('downloadCodeBtn').addEventListener('click', () => {
+                const filename = state.lastResult?.output_file
+                    ? state.lastResult.output_file.split(/[\\/]/).pop()
+                    : 'generated_code.txt';
+                downloadText(filename, state.lastResult?.code || '');
+                setMessage('generateMessage', '代码文件已开始下载。');
+            });
+
+            $('copyArtifactBtn').addEventListener('click', async () => {
+                await copyText(state.selectedArtifact?.content || '', 'generateMessage');
+            });
+
+            $('downloadArtifactBtn').addEventListener('click', () => {
+                const filename = state.selectedArtifact?.name || 'artifact.txt';
+                downloadText(filename, state.selectedArtifact?.content || '');
+                setMessage('generateMessage', '文件内容已开始下载。');
+            });
+
+            $('clearResultBtn').addEventListener('click', clearCurrentResult);
+
+            $('saveSettingsBtn').addEventListener('click', async () => {
+                try {
+                    await saveSettingsAction();
+                } catch (error) {
+                    setMessage('settingsMessage', error.message, true);
+                }
+            });
+
+            $('refreshSettingsBtn').addEventListener('click', async () => {
+                try {
+                    await loadSettings();
+                } catch (error) {
+                    setMessage('settingsMessage', error.message, true);
+                }
+            });
+
+            $('refreshArtifactsBtn').addEventListener('click', async () => {
+                try {
+                    await loadArtifacts();
+                    setMessage('generateMessage', '产物列表已刷新。');
+                } catch (error) {
+                    setMessage('generateMessage', error.message, true);
+                }
+            });
+
+            $('generateBtn').addEventListener('click', async () => {
+                try {
+                    await generate();
+                } catch (error) {
+                    setMessage('generateMessage', error.message, true);
+                    renderStatus({ status: 'error' });
+                }
+            });
+
+            try {
+                await loadSettings();
+                await loadArtifacts();
+                renderStatus(null);
+            } catch (error) {
+                setMessage('generateMessage', error.message, true);
+            }
+        }
+
+        window.openArtifact = openArtifact;
+        init();
+    </script>
+</body>
+</html>

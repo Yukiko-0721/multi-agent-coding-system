@@ -8,7 +8,7 @@ if hasattr(sys.stdout, "reconfigure"):
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "server"))
 
 from agents.safety import SafetyAgent
-from core.state import State, WorkflowStatus
+from core.state import ProtocolFinding, Review, ReviewSeverity, State, WorkflowStatus
 from rules import run_compliance_checks
 
 
@@ -61,7 +61,7 @@ int main()
 
 def test_safety_agent_blocks_static_rule_errors():
     state = State(
-        user_requirement="测试 MISRA 规则库",
+        user_requirement="Test MISRA rule library",
         language="c",
         source_code="""
 void copy(char *dst, const char *src)
@@ -69,13 +69,14 @@ void copy(char *dst, const char *src)
     strcpy(dst, src);
 }
 """,
-        status=WorkflowStatus.REVIEWING
+        status=WorkflowStatus.REVIEWING,
     )
 
     state = SafetyAgent(use_llm=False).process(state)
 
     assert state.status == WorkflowStatus.FIXING
     assert any("MISRA-C:21.6" in review.message for review in state.reviews)
+    assert len(state.review_history) == len(state.reviews)
 
 
 def test_automotive_safety_and_security_rules():
@@ -135,13 +136,84 @@ int sample()
     assert "ISO21434:CRYPTO-01" in rule_ids
 
 
+def test_safety_agent_marks_invalid_llm_review_as_blocking_issue():
+    state = State(
+        user_requirement="Review generated code.",
+        language="c",
+        source_code="int main(void) { return 0; }",
+        status=WorkflowStatus.REVIEWING,
+    )
+    agent = SafetyAgent(use_llm=False)
+
+    agent._parse_review_response("not-json-response", state)
+
+    assert state.has_critical_issues()
+    assert any(
+        review.message == "LLM 审查响应不是合法的 JSON。"
+        for review in state.reviews
+    )
+
+
+def test_safety_agent_marks_disappeared_issue_as_resolved():
+    state = State(
+        user_requirement="Review generated code.",
+        language="c",
+        source_code="int main(void) { return 0; }",
+        status=WorkflowStatus.REVIEWING,
+        iteration_count=2,
+    )
+    state.add_review(
+        Review(
+            agent="Safety Officer",
+            severity=ReviewSeverity.ERROR,
+            message="[RULE-1] Old issue",
+            line_number=1,
+        )
+    )
+    state.archive_reviews(reason="new_revision_submitted")
+    state.increment_iteration()
+
+    SafetyAgent(use_llm=False).process(state)
+
+    assert len(state.reviews) == 0
+    assert state.review_history[0].resolved_at_iteration == 3
+    assert state.review_history[0].resolution_reason == "fixed_in_revision"
+
+
+def test_safety_agent_turns_protocol_findings_into_blocking_reviews():
+    state = State(
+        user_requirement="Review generated code.",
+        language="c",
+        source_code="int main(void) { return 0; }",
+        status=WorkflowStatus.REVIEWING,
+    )
+    state.add_protocol_finding(
+        ProtocolFinding(
+            protocol="CAN",
+            check_id="CAN-DLC-BOUNDS",
+            category="payload bounds",
+            severity=ReviewSeverity.ERROR,
+            message="Protocol check failed.",
+            recommendation="Validate payload length.",
+        )
+    )
+
+    SafetyAgent(use_llm=False).process(state)
+
+    assert state.status == WorkflowStatus.FIXING
+    assert any("[CAN-DLC-BOUNDS] Protocol check failed." == review.message for review in state.reviews)
+
+
 def main():
     test_misra_c_static_rules()
     test_autosar_cpp_static_rules()
     test_safety_agent_blocks_static_rule_errors()
     test_automotive_safety_and_security_rules()
     test_cpp_automotive_security_rules()
-    print("✅ Sprint 3 规则库测试通过")
+    test_safety_agent_marks_invalid_llm_review_as_blocking_issue()
+    test_safety_agent_marks_disappeared_issue_as_resolved()
+    test_safety_agent_turns_protocol_findings_into_blocking_reviews()
+    print("Sprint 3 rule tests passed.")
 
 
 if __name__ == "__main__":

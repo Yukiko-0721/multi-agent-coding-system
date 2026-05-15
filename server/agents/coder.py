@@ -29,7 +29,7 @@ class CoderAgent(Agent):
 
         code = self._generate_with_llm(state)
 
-        state.clear_reviews()
+        state.archive_reviews(reason="new_revision_submitted")
         state.architect_suggestions = []
         state.update_code(code)
         state.status = WorkflowStatus.REVIEWING

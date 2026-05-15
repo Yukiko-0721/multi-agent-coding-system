@@ -12,13 +12,13 @@ from llm.prompts import (
 
 
 class ArchitectAgent(Agent):
-    """在审查后批准、驳回或放弃生成代码。"""
+    """在审查之后批准、驳回或放弃当前代码。"""
 
     def __init__(self, use_llm: bool = True):
         super().__init__("Architect", use_llm=use_llm)
 
     def process(self, state: State) -> State:
-        self.log("开始架构决策。")
+        self.log("开始进行架构决策。")
         return self._decide_with_llm(state)
 
     def _decide_with_llm(self, state: State) -> State:
@@ -41,7 +41,7 @@ class ArchitectAgent(Agent):
 
         if state.has_critical_issues() and decision == "APPROVE":
             decision = "REJECT"
-            reason = "仍存在阻塞级审查问题。"
+            reason = "当前仍存在阻塞级审查问题。"
 
         self.log(f"决策: {decision}")
         self.log(f"原因: {reason}")
@@ -69,9 +69,10 @@ class ArchitectAgent(Agent):
         except json.JSONDecodeError:
             pass
 
-        response_lower = response.lower()
-        if "approve" in response_lower:
-            return {"decision": "APPROVE", "reason": "根据响应推断。"}
-        if "abandon" in response_lower:
-            return {"decision": "ABANDON", "reason": "根据响应推断。"}
-        return {"decision": "REJECT", "reason": "根据响应推断。"}
+        return {
+            "decision": "REJECT",
+            "reason": "架构决策响应不是合法的 JSON。",
+            "suggestions": [
+                "请严格返回包含 decision、reason、suggestions 的 JSON。",
+            ],
+        }

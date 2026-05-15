@@ -148,27 +148,50 @@ std::optional<std::uint32_t> add_checked(
 #include <stdint.h>
 #include <stdbool.h>
 
-#define CAN_MAX_DATA_LENGTH ((uint8_t)8U)
+#define CAN_MAX_CLASSIC_DLC ((uint8_t)8U)
+#define CAN_STANDARD_ID_MAX ((uint32_t)0x7FFU)
+#define CAN_EXTENDED_ID_MAX ((uint32_t)0x1FFFFFFFU)
+
+typedef enum
+{
+    CAN_FRAME_STANDARD = 0,
+    CAN_FRAME_EXTENDED = 1
+} can_frame_type_t;
 
 typedef struct
 {
-    uint32_t id;
-    uint8_t data[CAN_MAX_DATA_LENGTH];
+    can_frame_type_t frame_type;
+    uint32_t arbitration_id;
+    uint8_t data[CAN_MAX_CLASSIC_DLC];
     uint8_t length;
 } can_message_t;
 
+static bool can_is_valid_id(const can_frame_type_t frame_type, const uint32_t arbitration_id)
+{
+    if (frame_type == CAN_FRAME_STANDARD) {
+        return arbitration_id <= CAN_STANDARD_ID_MAX;
+    }
+
+    return arbitration_id <= CAN_EXTENDED_ID_MAX;
+}
+
 bool can_prepare_message(can_message_t * const message,
-                         const uint32_t id,
+                         const can_frame_type_t frame_type,
+                         const uint32_t arbitration_id,
                          const uint8_t * const data,
                          const uint8_t length)
 {
     uint8_t index;
 
-    if ((message == 0) || (data == 0) || (length > CAN_MAX_DATA_LENGTH)) {
+    if ((message == 0) ||
+        (data == 0) ||
+        (length > CAN_MAX_CLASSIC_DLC) ||
+        (!can_is_valid_id(frame_type, arbitration_id))) {
         return false;
     }
 
-    message->id = id;
+    message->frame_type = frame_type;
+    message->arbitration_id = arbitration_id;
     message->length = length;
 
     for (index = 0U; index < length; index++) {

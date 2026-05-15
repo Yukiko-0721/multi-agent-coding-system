@@ -18,7 +18,7 @@ class WorkflowLogger:
         os.makedirs(output_dir, exist_ok=True)
 
     def start_session(self, requirement: str, language: str) -> str:
-        """开始新的日志文件并返回会话 ID。"""
+        """创建新的日志文件并返回会话 ID。"""
 
         self.session_id = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         self.language = language
@@ -49,7 +49,7 @@ class WorkflowLogger:
         )
 
     def log_protocol_findings(self, agent_name: str, findings: list) -> None:
-        """记录协议专家产生的结构化检查项。"""
+        """记录协议专家产出的结构化检查项。"""
 
         if not findings:
             return
@@ -71,11 +71,11 @@ class WorkflowLogger:
         self._write(content)
 
     def log_safety_review(self, agent_name: str, issues: list, passed: bool) -> None:
-        status = "通过" if passed else f"未通过（{len(issues)} 条问题）"
+        result = "通过" if passed else f"未通过（{len(issues)} 条问题）"
         content = (
             "### 阶段 2：安全审查\n\n"
             f"**智能体**: {agent_name}\n"
-            f"**结果**: {status}\n\n"
+            f"**结果**: {result}\n\n"
         )
 
         if issues:
@@ -84,7 +84,7 @@ class WorkflowLogger:
                 severity = getattr(getattr(issue, "severity", None), "value", "info")
                 message = getattr(issue, "message", str(issue))
                 line = getattr(issue, "line_number", None)
-                line_text = f" 第 {line} 行:" if line else ""
+                line_text = f" 第 {line} 行" if line else ""
                 content += f"{index}. [{severity.upper()}]{line_text} {message}\n"
             content += "\n"
 
@@ -103,7 +103,7 @@ class WorkflowLogger:
         self,
         status: str,
         iteration_count: int,
-        final_code: Optional[str] = None
+        final_code: Optional[str] = None,
     ) -> None:
         content = (
             "\n## 工作流结束\n"
@@ -123,7 +123,7 @@ class WorkflowLogger:
         requirement: str,
         status: str,
         iteration_count: int,
-        language: str = "c"
+        language: str = "c",
     ) -> str:
         """保存最终生成代码并返回输出路径。"""
 

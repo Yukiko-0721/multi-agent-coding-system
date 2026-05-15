@@ -1,4 +1,4 @@
-"""Safety Officer 智能体：执行静态规则和 LLM 辅助代码审查。"""
+"""Safety 智能体：结合静态规则和 LLM 审查代码。"""
 import json
 import re
 
@@ -17,17 +17,58 @@ class SafetyAgent(Agent):
     def process(self, state: State) -> State:
         self.log("开始安全审查。")
 
+        self._review_protocol_findings(state)
         self._review_with_static_rules(state)
         self._review_with_llm(state)
+        state.resolve_stale_reviews()
 
         if state.has_critical_issues():
-            self.log(f"发现 {len(state.reviews)} 条问题，代码需要修改。")
+            self.log(f"发现 {len(state.reviews)} 条阻塞问题。")
             state.status = WorkflowStatus.FIXING
         else:
             self.log("安全审查通过。")
             state.status = WorkflowStatus.REVIEWING
 
         return state
+
+    def _review_protocol_findings(self, state: State) -> None:
+        for finding in state.protocol_findings:
+            if finding.severity not in {ReviewSeverity.ERROR, ReviewSeverity.CRITICAL}:
+                continue
+            if not self._protocol_finding_requires_review(finding, state.source_code):
+                continue
+
+            review = Review(
+                agent=finding.source,
+                severity=finding.severity,
+                message=f"[{finding.check_id}] {finding.message}",
+                line_number=finding.line_number,
+            )
+            state.add_review(review)
+            self.log(f"协议阻塞问题: {review.message}")
+
+    def _protocol_finding_requires_review(self, finding, code: str) -> bool:
+        code_lower = code.lower()
+
+        if finding.check_id == "CAN-ID-RANGE":
+            has_frame_type = "frame_type" in code_lower or "extended" in code_lower
+            has_standard_limit = "0x7ff" in code_lower
+            has_extended_limit = "0x1fffffff" in code_lower
+            return not (has_frame_type and has_standard_limit and has_extended_limit)
+
+        if finding.check_id == "CAN-DLC-BOUNDS":
+            has_length_reference = any(token in code_lower for token in ("length", "dlc", "len"))
+            has_limit = any(token in code_lower for token in ("can_max", "canfd_max", "max_data_length"))
+            has_check = any(token in code_lower for token in (">", "<=", ">=", "<"))
+            return not (has_length_reference and has_limit and has_check)
+
+        if finding.check_id == "LIN-PID-PARITY":
+            return not any(token in code_lower for token in ("lin_make_pid", "lin_validate_pid", "parity"))
+
+        if finding.check_id == "LIN-CHECKSUM-MODE":
+            return not any(token in code_lower for token in ("checksum_mode", "classic checksum", "enhanced checksum"))
+
+        return False
 
     def _review_with_static_rules(self, state: State) -> None:
         issues = run_compliance_checks(state.source_code, state.language)
@@ -36,7 +77,7 @@ class SafetyAgent(Agent):
                 agent=self.name,
                 severity=issue.severity,
                 message=f"[{issue.rule_id}] {issue.message}",
-                line_number=issue.line_number
+                line_number=issue.line_number,
             )
             state.add_review(review)
             self.log(f"静态规则发现问题: {review.message}")
@@ -58,15 +99,20 @@ class SafetyAgent(Agent):
     def _parse_review_response(self, response: str, state: State) -> None:
         try:
             json_match = re.search(r"\{[\s\S]*\}", response)
-            data = json.loads(json_match.group() if json_match else response)
+            if not json_match:
+                raise json.JSONDecodeError("No JSON object found.", response, 0)
+            data = json.loads(json_match.group())
 
             for issue in data.get("issues", []):
                 severity_name = str(issue.get("severity", "WARNING")).upper()
-                severity = ReviewSeverity.__members__.get(severity_name, ReviewSeverity.WARNING)
+                severity = ReviewSeverity.__members__.get(
+                    severity_name,
+                    ReviewSeverity.WARNING,
+                )
                 review = Review(
                     agent=self.name,
                     severity=severity,
-                message=issue.get("message", "未知问题"),
+                    message=issue.get("message", "未知问题"),
                     line_number=issue.get("line"),
                 )
                 state.add_review(review)
@@ -76,4 +122,11 @@ class SafetyAgent(Agent):
                 self.log("LLM 审查通过。")
 
         except json.JSONDecodeError:
-            self.log("无法解析 LLM 审查响应，已忽略。")
+            self.log("LLM 审查响应不是合法的 JSON，已按阻塞问题处理。")
+            state.add_review(
+                Review(
+                    agent=self.name,
+                    severity=ReviewSeverity.ERROR,
+                    message="LLM 审查响应不是合法的 JSON。",
+                )
+            )

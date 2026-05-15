@@ -15,13 +15,13 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 class Orchestrator:
-    """协调 Coder、Safety Officer、CAN/LIN 专家和 Architect 智能体。"""
+    """协调 Coder、Safety Officer、CAN/LIN 协议专家和 Architect。"""
 
     def __init__(
         self,
         log_dir: str = "log",
         output_dir: str = "output",
-        use_llm: Optional[bool] = None
+        use_llm: Optional[bool] = None,
     ):
         if use_llm is None:
             use_llm = bool(os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY"))
@@ -40,7 +40,7 @@ class Orchestrator:
             user_requirement=requirement,
             language=language,
             context=context,
-            status=WorkflowStatus.DRAFTING
+            status=WorkflowStatus.DRAFTING,
         )
 
         session_id = self.logger.start_session(requirement, language)
@@ -74,7 +74,7 @@ class Orchestrator:
                     print(state.get_protocol_findings_summary())
                     self.logger.log_protocol_findings(
                         self.protocol_expert.name,
-                        new_findings
+                        new_findings,
                     )
 
                 print("\n[阶段 1] 代码生成")
@@ -83,7 +83,7 @@ class Orchestrator:
                 self.logger.log_code_generation(
                     self.coder.name,
                     requirement,
-                    state.source_code or ""
+                    state.source_code or "",
                 )
 
             if state.status == WorkflowStatus.REVIEWING:
@@ -95,7 +95,7 @@ class Orchestrator:
                 self.logger.log_safety_review(
                     self.safety.name,
                     state.reviews,
-                    not state.has_critical_issues()
+                    not state.has_critical_issues(),
                 )
 
             if state.status in {WorkflowStatus.REVIEWING, WorkflowStatus.FIXING}:
@@ -103,17 +103,20 @@ class Orchestrator:
                 print("-" * 60)
                 state = self.architect.process(state)
                 decision = "APPROVE" if state.status == WorkflowStatus.FINISHED else "REJECT"
-                reason = "代码通过审查" if decision == "APPROVE" else "代码需要修改"
+                reason = "代码通过审查" if decision == "APPROVE" else "代码需要继续修改"
                 self.logger.log_architect_decision(self.architect.name, decision, reason)
 
-            if state.iteration_count >= state.max_iterations and state.status == WorkflowStatus.DRAFTING:
-                print("\n达到最大迭代次数，仍未通过审批。")
+            if (
+                state.iteration_count >= state.max_iterations
+                and state.status == WorkflowStatus.DRAFTING
+            ):
+                print("\n达到最大迭代次数，仍未通过审查。")
                 state.status = WorkflowStatus.FAILED
 
         self.logger.log_workflow_end(
             state.status.value,
             state.iteration_count,
-            state.source_code
+            state.source_code,
         )
 
         print(f"\n{'=' * 60}")
@@ -130,7 +133,7 @@ class Orchestrator:
                 requirement,
                 state.status.value,
                 state.iteration_count,
-                language
+                language,
             )
             print(f"\n代码已保存到: {output_file}")
             print(f"日志已保存到: {self.logger.get_log_path()}")
