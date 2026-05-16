@@ -51,7 +51,12 @@ class SafetyAgent(Agent):
         code_lower = code.lower()
 
         if finding.check_id == "CAN-ID-RANGE":
-            has_frame_type = "frame_type" in code_lower or "extended" in code_lower
+            has_frame_type = (
+                "frame_type" in code_lower
+                or "can_frame_standard" in code_lower
+                or "can_frame_extended" in code_lower
+                or "extended" in code_lower
+            )
             has_standard_limit = "0x7ff" in code_lower
             has_extended_limit = "0x1fffffff" in code_lower
             return not (has_frame_type and has_standard_limit and has_extended_limit)
@@ -67,6 +72,39 @@ class SafetyAgent(Agent):
 
         if finding.check_id == "LIN-CHECKSUM-MODE":
             return not any(token in code_lower for token in ("checksum_mode", "classic checksum", "enhanced checksum"))
+
+        if finding.check_id == "ETH-FRAME-BOUNDS":
+            has_length = any(token in code_lower for token in ("frame_length", "buffer_length", "length", "len"))
+            has_bound_check = any(token in code_lower for token in ("<", ">", "<=", ">="))
+            return not (has_length and has_bound_check)
+
+        if finding.check_id == "ETH-HEADER-VALIDATION":
+            has_mac = "mac" in code_lower
+            has_type = "ether_type" in code_lower or "ethertype" in code_lower
+            has_vlan = "vlan" in code_lower or "tsn" in code_lower
+            return not ((has_mac and has_type) or (has_type and has_vlan))
+
+        if finding.check_id == "SOMEIP-LENGTH-BOUNDS":
+            has_length = any(token in code_lower for token in ("message_length", "length", "header_length"))
+            has_buffer = "buffer" in code_lower
+            has_check = any(token in code_lower for token in ("<", ">", "<=", ">="))
+            return not (has_length and has_buffer and has_check)
+
+        if finding.check_id == "SOMEIP-SESSION-CONSISTENCY":
+            required_tokens = ("service_id", "method_id", "client_id", "session_id")
+            return not all(token in code_lower for token in required_tokens)
+
+        if finding.check_id == "UDS-SERVICE-VALIDATION":
+            has_sid = "sid" in code_lower or "service_id" in code_lower
+            has_sub = "sub_function" in code_lower or "subfunction" in code_lower
+            has_length = "length" in code_lower or "payload_length" in code_lower
+            return not (has_sid and has_sub and has_length)
+
+        if finding.check_id == "UDS-SECURITY-ACCESS":
+            has_seed = "seed" in code_lower
+            has_key = "key" in code_lower
+            has_counter_or_lock = "fail_count" in code_lower or "lock" in code_lower or "attempt" in code_lower
+            return not (has_seed and has_key and has_counter_or_lock)
 
         return False
 

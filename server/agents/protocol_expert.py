@@ -1,12 +1,15 @@
-"""CAN/LIN 协议专家：向工作流状态注入领域约束和检查项。"""
+"""车载协议专家：向工作流状态注入领域约束和检查项。"""
+import json
+import re
 from dataclasses import dataclass
 from typing import Iterable, List
 
 from agents.base import Agent
 from core.state import ProtocolFinding, ReviewSeverity, State
+from llm.prompts import PROTOCOL_EXPERT_CONTEXT_TEMPLATE, PROTOCOL_EXPERT_SYSTEM_PROMPT
 
 
-CONTEXT_MARKER = "## CAN/LIN 协议专家建议"
+CONTEXT_MARKER = "## 车载协议专家建议"
 
 
 @dataclass(frozen=True)
@@ -150,13 +153,168 @@ LIN_PROFILE = ProtocolProfile(
     ),
 )
 
+ETHERNET_PROFILE = ProtocolProfile(
+    name="Automotive Ethernet",
+    keywords=(
+        "automotive ethernet",
+        "车载以太网",
+        "100base-t1",
+        "1000base-t1",
+        "avb",
+        "tsn",
+        "vlan",
+        "mac address",
+    ),
+    guidance=(
+        "显式校验以太网帧长度、缓冲区边界和指针有效性。",
+        "区分普通数据流与时间敏感流，明确优先级、VLAN 或 TSN 配置。",
+        "对 MAC、以太网类型字段、VLAN 标签等关键字段做合法性校验。",
+        "处理链路中断、丢帧、超时和队列溢出等状态。",
+        "避免在高速收发路径中进行不可控动态内存分配。",
+    ),
+    review_points=(
+        "帧长度和缓冲区边界校验明确。",
+        "关键头字段在使用前已经验证。",
+        "异常链路状态和收发失败得到处理。",
+        "时间敏感流配置与普通流量处理逻辑分离。",
+    ),
+    finding_templates=(
+        ProtocolFindingTemplate(
+            check_id="ETH-FRAME-BOUNDS",
+            category="帧边界",
+            severity=ReviewSeverity.ERROR,
+            message="车载以太网帧长度和缓冲区边界应在访问前校验。",
+            recommendation="在接收和解析前显式校验 frame_length、buffer_length 和最小头长度。",
+        ),
+        ProtocolFindingTemplate(
+            check_id="ETH-HEADER-VALIDATION",
+            category="头字段校验",
+            severity=ReviewSeverity.ERROR,
+            message="MAC、以太网类型和 VLAN/TSN 关键字段应做合法性验证。",
+            recommendation="在转发、过滤或解析前校验 destination MAC、ether_type 和 VLAN 标签范围。",
+        ),
+        ProtocolFindingTemplate(
+            check_id="ETH-LINK-STATE",
+            category="链路状态",
+            severity=ReviewSeverity.WARNING,
+            message="链路中断、超时、队列溢出等车载以太网异常状态应得到处理。",
+            recommendation="为收发接口提供 link_down、timeout、queue_full 等明确返回路径。",
+        ),
+    ),
+)
 
-class CanLinProtocolExpertAgent(Agent):
-    """向共享工作流状态注入 CAN/LIN 协议约束。"""
+SOMEIP_PROFILE = ProtocolProfile(
+    name="SOME/IP",
+    keywords=(
+        "some/ip",
+        "someip",
+        "service discovery",
+        "sd message",
+        "service id",
+        "method id",
+        "eventgroup",
+        "rpc over ip",
+    ),
+    guidance=(
+        "解析 SOME/IP 报文前校验 message length、service id、method id 和 client/session 关联。",
+        "显式校验 Request/Response/Notification/Event 等消息类型。",
+        "区分 SOME/IP 与 SOME/IP-SD，处理服务发现消息和业务消息的边界。",
+        "明确处理服务未注册、会话不匹配、超时和版本不兼容场景。",
+    ),
+    review_points=(
+        "SOME/IP 长度字段和头部边界已验证。",
+        "service/method/client/session 字段一致性得到检查。",
+        "消息类型、接口版本、返回码逻辑清晰。",
+        "服务发现与业务调用链路分离。",
+    ),
+    finding_templates=(
+        ProtocolFindingTemplate(
+            check_id="SOMEIP-LENGTH-BOUNDS",
+            category="长度校验",
+            severity=ReviewSeverity.ERROR,
+            message="SOME/IP 报文长度和头部边界应在解析前校验。",
+            recommendation="在访问 payload 前校验 SOME/IP 头长度、message length 和 buffer 长度一致性。",
+        ),
+        ProtocolFindingTemplate(
+            check_id="SOMEIP-SESSION-CONSISTENCY",
+            category="会话一致性",
+            severity=ReviewSeverity.ERROR,
+            message="SOME/IP 的 service id、method id、client id、session id 应保持一致性校验。",
+            recommendation="在响应匹配和回调分发前验证 service/method/client/session 组合。",
+        ),
+        ProtocolFindingTemplate(
+            check_id="SOMEIP-SD-SEPARATION",
+            category="服务发现边界",
+            severity=ReviewSeverity.WARNING,
+            message="SOME/IP 服务发现消息和业务消息应采用清晰分离的处理逻辑。",
+            recommendation="将 SOME/IP-SD 解析与业务 RPC 路径分离，避免混用状态机。",
+        ),
+    ),
+)
+
+UDS_PROFILE = ProtocolProfile(
+    name="UDS",
+    keywords=(
+        "uds",
+        "unified diagnostic services",
+        "诊断服务",
+        "diagnostic session",
+        "security access",
+        "routinecontrol",
+        "readdataidentifier",
+        "writedataidentifier",
+        "iso 14229",
+    ),
+    guidance=(
+        "显式区分 UDS 服务 ID、子功能、肯定响应与否定响应。",
+        "处理诊断会话切换、会话超时和安全访问状态。",
+        "对种子/密钥、安全访问次数限制和错误锁定逻辑进行校验。",
+        "在例程控制、读写 DID、擦写请求等敏感服务前做权限与状态检查。",
+    ),
+    review_points=(
+        "服务 ID 与子功能解析逻辑清晰。",
+        "诊断会话和安全访问状态机明确。",
+        "否定响应码使用合理且覆盖异常场景。",
+        "敏感服务前存在权限、状态和长度检查。",
+    ),
+    finding_templates=(
+        ProtocolFindingTemplate(
+            check_id="UDS-SERVICE-VALIDATION",
+            category="服务解析",
+            severity=ReviewSeverity.ERROR,
+            message="UDS 服务 ID、子功能和长度应在处理前完成合法性校验。",
+            recommendation="在执行服务前校验 SID、sub-function、payload length 与服务定义一致。",
+        ),
+        ProtocolFindingTemplate(
+            check_id="UDS-SECURITY-ACCESS",
+            category="安全访问",
+            severity=ReviewSeverity.ERROR,
+            message="UDS SecurityAccess 应包含种子/密钥校验、失败计数和锁定机制。",
+            recommendation="为安全访问流程增加 seed/key 校验、失败计数和超限锁定处理。",
+        ),
+        ProtocolFindingTemplate(
+            check_id="UDS-SESSION-STATE",
+            category="会话状态",
+            severity=ReviewSeverity.WARNING,
+            message="UDS 诊断会话切换、会话超时和敏感服务权限边界应处理清晰。",
+            recommendation="显式建模 default/extended/programming session，并在敏感服务前检查会话状态。",
+        ),
+    ),
+)
+
+
+class VehicleProtocolExpertAgent(Agent):
+    """向共享工作流状态注入车载协议约束。"""
 
     def __init__(self, use_llm: bool = False):
-        super().__init__("CAN/LIN Protocol Expert", use_llm=use_llm)
-        self._profiles = (CAN_PROFILE, LIN_PROFILE)
+        super().__init__("Vehicle Protocol Expert", use_llm=use_llm)
+        self._profiles = (
+            CAN_PROFILE,
+            LIN_PROFILE,
+            ETHERNET_PROFILE,
+            SOMEIP_PROFILE,
+            UDS_PROFILE,
+        )
 
     def process(self, state: State) -> State:
         protocols = self.detect_protocols(
@@ -164,10 +322,10 @@ class CanLinProtocolExpertAgent(Agent):
             self._strip_expert_guidance(state.context),
         )
         if not protocols:
-            self.log("未识别到 CAN/LIN 协议关键词。")
+            self.log("未识别到车载协议关键词。")
             return state
 
-        guidance_block = self.format_guidance(protocols)
+        guidance_block = self._build_guidance_block(state, list(protocols))
         state.context = self._merge_context(state.context, guidance_block)
         self._merge_suggestions(state, self.iter_suggestions(protocols))
         self._merge_protocol_findings(state, protocols)
@@ -219,6 +377,97 @@ class CanLinProtocolExpertAgent(Agent):
                     recommendation=template.recommendation,
                 )
 
+    def _build_guidance_block(self, state: State, protocols: List[ProtocolProfile]) -> str:
+        llm_block = self._generate_guidance_with_llm(state, protocols)
+        if llm_block:
+            return llm_block
+        return self.format_guidance(protocols)
+
+    def _generate_guidance_with_llm(self, state: State, protocols: List[ProtocolProfile]) -> str:
+        if not self.use_llm:
+            return ""
+
+        protocol_names = ", ".join(profile.name for profile in protocols)
+        user_prompt = PROTOCOL_EXPERT_CONTEXT_TEMPLATE.format(
+            requirement=state.user_requirement,
+            context=(self._strip_expert_guidance(state.context) or "").strip() or "无",
+        )
+        messages = [
+            {"role": "system", "content": PROTOCOL_EXPERT_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": f"识别到的协议场景：{protocol_names}\n\n{user_prompt}",
+            },
+        ]
+
+        try:
+            response = self.llm_client.chat(messages, temperature=0.2)
+        except Exception as exc:
+            self.log(f"协议专家 LLM 调用失败，回退到本地模板: {exc}")
+            return ""
+
+        parsed = self._parse_llm_guidance_response(response, protocols)
+        if parsed:
+            return parsed
+
+        self.log("协议专家 LLM 响应无法解析，回退到本地模板。")
+        return ""
+
+    def _parse_llm_guidance_response(self, response: str, protocols: List[ProtocolProfile]) -> str:
+        text = response.strip()
+        if not text:
+            return ""
+
+        if CONTEXT_MARKER in text:
+            return text
+
+        json_match = re.search(r"\{[\s\S]*\}", text)
+        if not json_match:
+            return ""
+
+        try:
+            data = json.loads(json_match.group())
+        except json.JSONDecodeError:
+            return ""
+
+        lines = [CONTEXT_MARKER]
+        for profile in protocols:
+            profile_data = data.get(profile.name) or data.get(profile.name.lower())
+            if not isinstance(profile_data, dict):
+                continue
+
+            generation_constraints = profile_data.get("generation_constraints", [])
+            review_checklist = profile_data.get("review_checklist", [])
+            structured_findings = profile_data.get("structured_findings", [])
+
+            lines.append(f"\n### {profile.name}")
+            lines.append("生成约束：")
+            if isinstance(generation_constraints, list) and generation_constraints:
+                lines.extend(f"- {item}" for item in generation_constraints)
+            else:
+                lines.extend(f"- {item}" for item in profile.guidance)
+
+            lines.append("审查清单：")
+            if isinstance(review_checklist, list) and review_checklist:
+                lines.extend(f"- {item}" for item in review_checklist)
+            else:
+                lines.extend(f"- {item}" for item in profile.review_points)
+
+            lines.append("结构化检查项：")
+            if isinstance(structured_findings, list) and structured_findings:
+                for finding in structured_findings:
+                    check_id = str(finding.get("check_id", "UNKNOWN"))
+                    severity = str(finding.get("severity", "info"))
+                    message = str(finding.get("message", ""))
+                    lines.append(f"- {check_id} [{severity}]: {message}")
+            else:
+                lines.extend(
+                    f"- {template.check_id} [{template.severity.value}]: {template.message}"
+                    for template in profile.finding_templates
+                )
+
+        return "\n".join(lines).strip() if len(lines) > 1 else ""
+
     def _strip_expert_guidance(self, context: str) -> str:
         if CONTEXT_MARKER not in context:
             return context
@@ -247,3 +496,6 @@ class CanLinProtocolExpertAgent(Agent):
     ) -> None:
         for finding in self.iter_protocol_findings(protocols):
             state.add_protocol_finding(finding)
+
+
+CanLinProtocolExpertAgent = VehicleProtocolExpertAgent

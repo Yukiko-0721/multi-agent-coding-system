@@ -1,6 +1,7 @@
 """API tests for the FastAPI backend."""
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +14,7 @@ if hasattr(sys.stdout, "reconfigure"):
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "server"))
 
 from app import app
+from app import _read_text_file
 
 
 client = TestClient(app)
@@ -69,6 +71,24 @@ def test_artifact_list_and_read_endpoint():
         file_response = client.get(f"/api/artifacts/log/{filename}")
         assert file_response.status_code == 200
         assert file_response.json()["name"] == filename
+
+
+def test_read_text_file_supports_utf8_bom(tmp_path: Path):
+    path = tmp_path / "bom.txt"
+    path.write_bytes(b"\xef\xbb\xbf\xe4\xb8\xad\xe6\x96\x87\n")
+
+    content = _read_text_file(str(path))
+
+    assert content == "中文\n"
+
+
+def test_read_text_file_supports_gbk_fallback(tmp_path: Path):
+    path = tmp_path / "gbk.txt"
+    path.write_bytes("中文内容".encode("gbk"))
+
+    content = _read_text_file(str(path))
+
+    assert content == "中文内容"
 
 
 def test_generate_endpoint_returns_workflow_metadata():

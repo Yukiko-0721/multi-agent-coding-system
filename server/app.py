@@ -1,6 +1,7 @@
 """V-Pilot 后端 FastAPI 入口。"""
 import os
 import sys
+import unicodedata
 from contextlib import contextmanager
 from typing import Optional
 
@@ -100,8 +101,24 @@ def _list_artifact_files(directory: str) -> list[dict]:
 
 
 def _read_text_file(path: str) -> str:
-    with open(path, "r", encoding="utf-8") as file:
-        return file.read()
+    """尽量以稳妥方式读取文本文件，减少 BOM/本地编码导致的误判。"""
+
+    with open(path, "rb") as file:
+        raw = file.read()
+
+    last_error: Optional[UnicodeDecodeError] = None
+    for encoding in ("utf-8-sig", "utf-8", "gb18030", "gbk"):
+        try:
+            text = raw.decode(encoding)
+            text = text.replace("\r\n", "\n").replace("\r", "\n")
+            return unicodedata.normalize("NFC", text.lstrip("\ufeff"))
+        except UnicodeDecodeError as exc:
+            last_error = exc
+
+    detail = "文件无法按支持的文本编码读取。"
+    if last_error is not None:
+        detail = f"{detail} 最后一次解码错误: {last_error}"
+    raise HTTPException(status_code=500, detail=detail)
 
 
 def _get_safe_artifact_path(kind: str, filename: str) -> str:

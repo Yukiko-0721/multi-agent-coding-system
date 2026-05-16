@@ -1,5 +1,6 @@
 """V-Pilot 工作流 Markdown 日志记录器。"""
 import os
+import unicodedata
 from datetime import datetime
 from typing import Optional
 
@@ -16,6 +17,15 @@ class WorkflowLogger:
 
         os.makedirs(log_dir, exist_ok=True)
         os.makedirs(output_dir, exist_ok=True)
+
+    @staticmethod
+    def _normalize_text(content: str) -> str:
+        """统一换行和 Unicode 规范，减少跨平台显示异常。"""
+
+        return unicodedata.normalize(
+            "NFC",
+            content.replace("\r\n", "\n").replace("\r", "\n").lstrip("\ufeff"),
+        )
 
     def start_session(self, requirement: str, language: str) -> str:
         """创建新的日志文件并返回会话 ID。"""
@@ -149,15 +159,15 @@ class WorkflowLogger:
         )
 
         with open(output_file, "w", encoding="utf-8") as file:
-            file.write(header)
-            file.write(code)
+            file.write(self._normalize_text(header))
+            file.write(self._normalize_text(code))
 
         return output_file
 
     def _write(self, content: str) -> None:
         if self.log_file:
             with open(self.log_file, "a", encoding="utf-8") as file:
-                file.write(content)
+                file.write(self._normalize_text(content))
 
     def get_log_path(self) -> Optional[str]:
         return self.log_file

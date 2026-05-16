@@ -1,4 +1,4 @@
-"""Tests for the CAN/LIN protocol expert agent."""
+"""Tests for the vehicle protocol expert agent."""
 import os
 import sys
 
@@ -7,13 +7,13 @@ if hasattr(sys.stdout, "reconfigure"):
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "server"))
 
-from agents.protocol_expert import CONTEXT_MARKER, CanLinProtocolExpertAgent
+from agents.protocol_expert import CONTEXT_MARKER, VehicleProtocolExpertAgent
 from core.state import ReviewSeverity, State
 
 
 def test_can_guidance_is_added():
     state = State(user_requirement="Write a CAN send function with DLC checks.")
-    state = CanLinProtocolExpertAgent().process(state)
+    state = VehicleProtocolExpertAgent().process(state)
 
     assert CONTEXT_MARKER in state.context
     assert "### CAN" in state.context
@@ -24,7 +24,7 @@ def test_can_guidance_is_added():
 
 def test_lin_guidance_is_added():
     state = State(user_requirement="Implement a LIN schedule table and PID checksum helper.")
-    state = CanLinProtocolExpertAgent().process(state)
+    state = VehicleProtocolExpertAgent().process(state)
 
     assert CONTEXT_MARKER in state.context
     assert "### LIN" in state.context
@@ -33,8 +33,32 @@ def test_lin_guidance_is_added():
     assert any(finding.check_id == "LIN-PID-PARITY" for finding in state.protocol_findings)
 
 
+def test_ethernet_guidance_is_added():
+    state = State(user_requirement="Design an automotive ethernet frame parser with VLAN validation.")
+    state = VehicleProtocolExpertAgent().process(state)
+
+    assert "### Automotive Ethernet" in state.context
+    assert any(finding.check_id == "ETH-FRAME-BOUNDS" for finding in state.protocol_findings)
+
+
+def test_someip_guidance_is_added():
+    state = State(user_requirement="Implement SOME/IP request parser with service id and session validation.")
+    state = VehicleProtocolExpertAgent().process(state)
+
+    assert "### SOME/IP" in state.context
+    assert any(finding.check_id == "SOMEIP-LENGTH-BOUNDS" for finding in state.protocol_findings)
+
+
+def test_uds_guidance_is_added():
+    state = State(user_requirement="Implement UDS security access and diagnostic session handler.")
+    state = VehicleProtocolExpertAgent().process(state)
+
+    assert "### UDS" in state.context
+    assert any(finding.check_id == "UDS-SERVICE-VALIDATION" for finding in state.protocol_findings)
+
+
 def test_guidance_is_idempotent():
-    agent = CanLinProtocolExpertAgent()
+    agent = VehicleProtocolExpertAgent()
     state = State(user_requirement="Write CAN and LIN frame validation helpers.")
 
     first = agent.process(state)
@@ -50,20 +74,36 @@ def test_guidance_is_idempotent():
 
 
 def test_protocol_finding_summary():
-    state = State(user_requirement="Implement LIN PID validation.")
-    state = CanLinProtocolExpertAgent().process(state)
+    state = State(user_requirement="Implement UDS service validation.")
+    state = VehicleProtocolExpertAgent().process(state)
     summary = state.get_protocol_findings_summary()
 
     assert "协议检查项：" in summary
-    assert "LIN-PID-PARITY" in summary
+    assert "UDS-SERVICE-VALIDATION" in summary
     assert any(finding.severity == ReviewSeverity.ERROR for finding in state.protocol_findings)
+
+
+def test_protocol_expert_uses_llm_prompt_when_enabled():
+    state = State(user_requirement="Write a SOME/IP request parser with session checks.")
+    agent = VehicleProtocolExpertAgent(use_llm=True)
+
+    updated = agent.process(state)
+
+    assert CONTEXT_MARKER in updated.context
+    assert "生成约束：" in updated.context
+    assert "审查清单：" in updated.context
+    assert "结构化检查项：" in updated.context
 
 
 def main():
     test_can_guidance_is_added()
     test_lin_guidance_is_added()
+    test_ethernet_guidance_is_added()
+    test_someip_guidance_is_added()
+    test_uds_guidance_is_added()
     test_guidance_is_idempotent()
     test_protocol_finding_summary()
+    test_protocol_expert_uses_llm_prompt_when_enabled()
     print("Protocol expert tests passed.")
 
 

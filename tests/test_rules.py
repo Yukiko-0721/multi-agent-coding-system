@@ -204,6 +204,78 @@ def test_safety_agent_turns_protocol_findings_into_blocking_reviews():
     assert any("[CAN-DLC-BOUNDS] Protocol check failed." == review.message for review in state.reviews)
 
 
+def test_safety_agent_blocks_ethernet_protocol_findings():
+    state = State(
+        user_requirement="Review ethernet parser.",
+        language="c",
+        source_code="int parse_frame(const unsigned char *data) { return 0; }",
+        status=WorkflowStatus.REVIEWING,
+    )
+    state.add_protocol_finding(
+        ProtocolFinding(
+            protocol="Automotive Ethernet",
+            check_id="ETH-FRAME-BOUNDS",
+            category="frame bounds",
+            severity=ReviewSeverity.ERROR,
+            message="车载以太网帧长度和缓冲区边界应在访问前校验。",
+            recommendation="校验 frame_length 和 buffer_length。",
+        )
+    )
+
+    SafetyAgent(use_llm=False).process(state)
+
+    assert state.status == WorkflowStatus.FIXING
+    assert any("ETH-FRAME-BOUNDS" in review.message for review in state.reviews)
+
+
+def test_safety_agent_blocks_someip_protocol_findings():
+    state = State(
+        user_requirement="Review SOME/IP parser.",
+        language="c",
+        source_code="int parse_someip(const unsigned char *buffer) { return 0; }",
+        status=WorkflowStatus.REVIEWING,
+    )
+    state.add_protocol_finding(
+        ProtocolFinding(
+            protocol="SOME/IP",
+            check_id="SOMEIP-LENGTH-BOUNDS",
+            category="length bounds",
+            severity=ReviewSeverity.ERROR,
+            message="SOME/IP 报文长度和头部边界应在解析前校验。",
+            recommendation="校验 message_length 和 buffer 长度。",
+        )
+    )
+
+    SafetyAgent(use_llm=False).process(state)
+
+    assert state.status == WorkflowStatus.FIXING
+    assert any("SOMEIP-LENGTH-BOUNDS" in review.message for review in state.reviews)
+
+
+def test_safety_agent_blocks_uds_protocol_findings():
+    state = State(
+        user_requirement="Review UDS handler.",
+        language="c",
+        source_code="int uds_handle(unsigned char sid) { return 0; }",
+        status=WorkflowStatus.REVIEWING,
+    )
+    state.add_protocol_finding(
+        ProtocolFinding(
+            protocol="UDS",
+            check_id="UDS-SECURITY-ACCESS",
+            category="security access",
+            severity=ReviewSeverity.ERROR,
+            message="UDS SecurityAccess 应包含种子/密钥校验、失败计数和锁定机制。",
+            recommendation="增加 seed/key 校验和锁定处理。",
+        )
+    )
+
+    SafetyAgent(use_llm=False).process(state)
+
+    assert state.status == WorkflowStatus.FIXING
+    assert any("UDS-SECURITY-ACCESS" in review.message for review in state.reviews)
+
+
 def main():
     test_misra_c_static_rules()
     test_autosar_cpp_static_rules()
@@ -213,6 +285,9 @@ def main():
     test_safety_agent_marks_invalid_llm_review_as_blocking_issue()
     test_safety_agent_marks_disappeared_issue_as_resolved()
     test_safety_agent_turns_protocol_findings_into_blocking_reviews()
+    test_safety_agent_blocks_ethernet_protocol_findings()
+    test_safety_agent_blocks_someip_protocol_findings()
+    test_safety_agent_blocks_uds_protocol_findings()
     print("Sprint 3 rule tests passed.")
 
 

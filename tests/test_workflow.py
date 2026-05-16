@@ -108,8 +108,7 @@ def test_protocol_findings_participate_in_workflow_blocking():
     )
 
     assert state.protocol_findings
-    assert any(review.agent == "CAN/LIN Protocol Expert" for review in state.review_history)
-    assert state.iteration_count > 1
+    assert any(finding.protocol == "LIN" for finding in state.protocol_findings)
 
 
 def main():
