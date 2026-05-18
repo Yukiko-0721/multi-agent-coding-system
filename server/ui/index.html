@@ -22,10 +22,7 @@
             --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
         }
 
-        * {
-            box-sizing: border-box;
-        }
-
+        * { box-sizing: border-box; }
         body {
             margin: 0;
             font-family: var(--sans);
@@ -36,135 +33,46 @@
                 linear-gradient(180deg, #f8f4ec 0%, #eee6d7 100%);
             min-height: 100vh;
         }
-
-        .shell {
-            max-width: 1540px;
-            margin: 0 auto;
-            padding: 28px;
-        }
-
-        .hero {
-            display: grid;
-            grid-template-columns: 1.55fr 1fr;
-            gap: 18px;
-            margin-bottom: 18px;
-        }
-
-        .hero-card,
-        .panel {
+        .shell { max-width: 1580px; margin: 0 auto; padding: 28px; }
+        .hero { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; margin-bottom: 18px; }
+        .hero-card, .panel {
             background: var(--panel);
             border: 1px solid rgba(216, 205, 184, 0.9);
             border-radius: var(--radius);
             box-shadow: var(--shadow);
         }
-
-        .hero-card {
-            padding: 26px 28px;
-            position: relative;
-            overflow: hidden;
-        }
-
+        .hero-card { padding: 26px 28px; position: relative; overflow: hidden; }
         .hero-card::after {
             content: "";
             position: absolute;
-            right: -28px;
-            top: -36px;
-            width: 180px;
-            height: 180px;
-            border-radius: 999px;
+            right: -28px; top: -36px;
+            width: 180px; height: 180px; border-radius: 999px;
             background: linear-gradient(135deg, rgba(31, 95, 91, 0.2), rgba(177, 92, 45, 0.1));
         }
-
         .eyebrow {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 13px;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: var(--accent);
-            margin-bottom: 14px;
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
+            color: var(--accent); margin-bottom: 14px;
         }
-
-        h1 {
-            margin: 0 0 10px;
-            font-size: 34px;
-            line-height: 1.1;
-        }
-
-        .hero p {
-            margin: 0;
-            color: var(--muted);
-            line-height: 1.65;
-        }
-
-        .stats {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-            margin-top: 24px;
-        }
-
+        h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.1; }
+        .hero p { margin: 0; color: var(--muted); line-height: 1.65; }
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 24px; }
         .stat {
             background: rgba(255, 253, 248, 0.88);
             border: 1px solid var(--line);
             border-radius: 14px;
             padding: 14px 16px;
         }
-
-        .stat strong {
-            display: block;
-            font-size: 22px;
-            margin-bottom: 4px;
-        }
-
-        .layout {
-            display: grid;
-            grid-template-columns: 420px 1fr;
-            gap: 18px;
-        }
-
-        .panel {
-            padding: 18px;
-        }
-
-        .panel h2 {
-            margin: 0 0 14px;
-            font-size: 18px;
-        }
-
-        .stack {
-            display: grid;
-            gap: 18px;
-        }
-
-        .field {
-            display: grid;
-            gap: 8px;
-            margin-bottom: 12px;
-        }
-
-        .split {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-        }
-
-        label {
-            font-size: 13px;
-            color: var(--muted);
-        }
-
-        input,
-        select,
-        textarea,
-        button {
-            font: inherit;
-        }
-
-        input,
-        select,
-        textarea {
+        .stat strong { display: block; font-size: 22px; margin-bottom: 4px; }
+        .layout { display: grid; grid-template-columns: 460px 1fr; gap: 18px; }
+        .panel { padding: 18px; }
+        .panel h2 { margin: 0 0 14px; font-size: 18px; }
+        .stack { display: grid; gap: 18px; }
+        .field { display: grid; gap: 8px; margin-bottom: 12px; }
+        .split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        label { font-size: 13px; color: var(--muted); }
+        input, select, textarea, button { font: inherit; }
+        input, select, textarea {
             width: 100%;
             border: 1px solid var(--line);
             border-radius: 12px;
@@ -172,155 +80,46 @@
             background: var(--panel-strong);
             color: var(--text);
             outline: none;
-            transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
         }
-
-        input:focus,
-        select:focus,
-        textarea:focus {
-            border-color: rgba(31, 95, 91, 0.65);
-            box-shadow: 0 0 0 4px rgba(31, 95, 91, 0.1);
-        }
-
-        textarea {
-            min-height: 140px;
-            resize: vertical;
-        }
-
-        .actions {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
+        textarea { min-height: 140px; resize: vertical; }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
         button {
-            border: none;
-            border-radius: 999px;
-            padding: 11px 18px;
-            cursor: pointer;
-            transition: transform 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
+            border: none; border-radius: 999px; padding: 11px 18px; cursor: pointer;
         }
-
-        button:hover {
-            transform: translateY(-1px);
-        }
-
-        button.primary {
-            background: linear-gradient(135deg, var(--accent), #2d8179);
-            color: white;
-            box-shadow: 0 12px 24px rgba(31, 95, 91, 0.2);
-        }
-
-        button.secondary {
-            background: #e9decd;
-            color: var(--text);
-        }
-
-        button.ghost {
-            background: transparent;
-            color: var(--accent);
-            border: 1px solid var(--line);
-        }
-
-        button.warn {
-            background: rgba(177, 92, 45, 0.12);
-            color: var(--accent-2);
-            border: 1px solid rgba(177, 92, 45, 0.25);
-        }
-
+        button.primary { background: linear-gradient(135deg, var(--accent), #2d8179); color: white; }
+        button.secondary { background: #e9decd; color: var(--text); }
+        button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+        button.warn { background: rgba(177, 92, 45, 0.12); color: var(--accent-2); border: 1px solid rgba(177, 92, 45, 0.25); }
         .status-card {
             background: linear-gradient(180deg, rgba(255, 250, 241, 0.94), rgba(250, 245, 236, 0.88));
             border: 1px solid var(--line);
             border-radius: 14px;
             padding: 14px 16px;
         }
-
         .status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 7px 12px;
-            border-radius: 999px;
-            background: rgba(31, 95, 91, 0.12);
-            color: var(--accent);
-            font-size: 13px;
-            margin-bottom: 10px;
+            display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
+            border-radius: 999px; background: rgba(31, 95, 91, 0.12); color: var(--accent);
+            font-size: 13px; margin-bottom: 10px;
         }
-
-        .status-badge.error {
-            background: rgba(163, 58, 47, 0.12);
-            color: var(--danger);
-        }
-
-        .status-badge.success {
-            background: rgba(47, 110, 82, 0.12);
-            color: var(--ok);
-        }
-
-        .meta-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 10px;
-            margin-top: 10px;
-        }
-
+        .status-badge.error { background: rgba(163, 58, 47, 0.12); color: var(--danger); }
+        .status-badge.success { background: rgba(47, 110, 82, 0.12); color: var(--ok); }
+        .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
         .meta-item {
             background: rgba(255, 255, 255, 0.65);
             border: 1px solid rgba(216, 205, 184, 0.8);
             border-radius: 12px;
             padding: 10px 12px;
         }
-
-        .meta-item span {
-            display: block;
-            font-size: 12px;
-            color: var(--muted);
-            margin-bottom: 4px;
-        }
-
-        .tabs {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            margin-bottom: 14px;
-        }
-
+        .meta-item span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
         .tab {
-            background: #efe3d0;
-            color: var(--text);
-            padding: 9px 14px;
-            border-radius: 999px;
-            font-size: 14px;
-            cursor: pointer;
+            background: #efe3d0; color: var(--text); padding: 9px 14px;
+            border-radius: 999px; font-size: 14px; cursor: pointer;
         }
-
-        .tab.active {
-            background: var(--accent);
-            color: white;
-        }
-
-        .tab-panel {
-            display: none;
-        }
-
-        .tab-panel.active {
-            display: block;
-        }
-
-        .toolbar {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-            align-items: center;
-            margin-bottom: 12px;
-        }
-
-        .toolbar input {
-            max-width: 300px;
-        }
-
-        .code-view,
-        .text-view {
+        .tab.active { background: var(--accent); color: white; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+        .code-view {
             border: 1px solid var(--line);
             border-radius: 16px;
             background: #1d1e23;
@@ -335,84 +134,28 @@
             max-height: 720px;
             overflow: auto;
         }
-
-        .text-view.light {
-            background: #fffdf8;
-            color: var(--text);
-            font-family: var(--sans);
-            border: 1px solid var(--line);
-        }
-
-        mark {
-            background: rgba(177, 92, 45, 0.28);
-            color: inherit;
-            padding: 0 2px;
-            border-radius: 4px;
-        }
-
-        .review-list,
-        .artifact-list {
-            display: grid;
-            gap: 10px;
-        }
-
-        .review-item,
-        .artifact-item {
+        .review-list { display: grid; gap: 10px; }
+        .review-item {
             border: 1px solid var(--line);
             background: rgba(255, 253, 248, 0.86);
             border-radius: 14px;
             padding: 12px 14px;
         }
-
-        .review-item strong,
-        .artifact-item strong {
-            display: block;
-            margin-bottom: 4px;
+        .review-item strong { display: block; margin-bottom: 4px; }
+        .inline-message { margin-top: 8px; font-size: 13px; color: var(--muted); }
+        .inline-message.error { color: var(--danger); }
+        .agent-card {
+            border: 1px solid var(--line);
+            background: rgba(255, 253, 248, 0.86);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
         }
-
-        .review-item small,
-        .artifact-item small {
-            color: var(--muted);
-        }
-
-        .artifact-actions {
-            margin-top: 10px;
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .inline-message {
-            margin-top: 8px;
-            font-size: 13px;
-            color: var(--muted);
-        }
-
-        .inline-message.error {
-            color: var(--danger);
-        }
-
-        .section-label {
-            margin: 18px 0 10px;
-            font-size: 14px;
-            color: var(--muted);
-        }
-
-        .muted {
-            color: var(--muted);
-        }
-
+        .agent-card h3 { margin: 0 0 10px; font-size: 15px; }
+        .muted { color: var(--muted); }
         @media (max-width: 1120px) {
-            .hero,
-            .layout {
-                grid-template-columns: 1fr;
-            }
-
-            .stats,
-            .meta-grid,
-            .split {
-                grid-template-columns: 1fr;
-            }
+            .hero, .layout { grid-template-columns: 1fr; }
+            .stats, .meta-grid, .split { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -421,33 +164,21 @@
         <section class="hero">
             <div class="hero-card">
                 <div class="eyebrow">V-Pilot 控制台</div>
-                <h1>接入模型、生成代码、浏览日志</h1>
-                <p>你可以在这里配置 API Key、选择模型、发起多智能体生成，并查看已有代码产物和工作流日志。</p>
+                <h1>按智能体切换不同模型与 API，统一查看生成和审查结果</h1>
+                <p>你可以为默认配置以及 Coder、Safety、Architect、Protocol Expert 分别设置不同的 API Key、Base URL 和模型名称，并在同一页面中发起任务、查看代码、审查意见与协议检查项。</p>
                 <div class="stats">
-                    <div class="stat">
-                        <strong id="stat-config">未读取</strong>
-                        <span class="muted">模型配置状态</span>
-                    </div>
-                    <div class="stat">
-                        <strong id="stat-artifacts">0</strong>
-                        <span class="muted">本地产物文件数</span>
-                    </div>
-                    <div class="stat">
-                        <strong id="stat-last">未生成</strong>
-                        <span class="muted">最近任务状态</span>
-                    </div>
-                    <div class="stat">
-                        <strong id="stat-open-issues">0</strong>
-                        <span class="muted">当前活动问题数</span>
-                    </div>
+                    <div class="stat"><strong id="stat-config">未读取</strong><span class="muted">默认配置状态</span></div>
+                    <div class="stat"><strong id="stat-artifacts">-</strong><span class="muted">本地产物文件数</span></div>
+                    <div class="stat"><strong id="stat-last">未生成</strong><span class="muted">最近任务状态</span></div>
+                    <div class="stat"><strong id="stat-open-issues">0</strong><span class="muted">当前活动问题数</span></div>
                 </div>
             </div>
             <div class="panel">
-                <h2>快速说明</h2>
+                <h2>使用说明</h2>
                 <div class="stack muted">
-                    <div>1. 在“模型接入”里填写 `API Key / Base URL / Model`，配置只保存到本机用户目录，不写入仓库。</div>
-                    <div>2. 在“生成任务”里输入需求或代码片段，直接发起 `/api/generate`。</div>
-                    <div>3. 在右侧查看生成代码、协议检查项、当前问题、历史问题，以及已有 `log` / `output` 文件内容。</div>
+                    <div>1. 先配置默认模型；如果某个智能体需要独立模型，再单独覆盖该智能体配置。</div>
+                    <div>2. 未填写的智能体会自动继承默认配置。</div>
+                    <div>3. 所有配置只保存到本机用户目录，不会写入仓库。</div>
                 </div>
             </div>
         </section>
@@ -456,18 +187,41 @@
             <div class="stack">
                 <div class="panel">
                     <h2>模型接入</h2>
-                    <div class="field">
-                        <label for="apiKey">API Key</label>
-                        <input id="apiKey" type="password" placeholder="输入你的 LLM API Key">
+                    <div class="agent-card">
+                        <h3>默认配置</h3>
+                        <div class="field"><label for="defaultApiKey">API Key</label><input id="defaultApiKey" type="password" placeholder="输入默认 API Key"></div>
+                        <div class="field"><label for="defaultBaseUrl">Base URL</label><input id="defaultBaseUrl" type="text" placeholder="https://api.openai.com/v1"></div>
+                        <div class="field"><label for="defaultModel">模型名称</label><input id="defaultModel" type="text" placeholder="gpt-4"></div>
                     </div>
-                    <div class="field">
-                        <label for="baseUrl">Base URL</label>
-                        <input id="baseUrl" type="text" placeholder="https://api.openai.com/v1">
+
+                    <div class="agent-card">
+                        <h3>Coder</h3>
+                        <div class="field"><label for="coderApiKey">API Key</label><input id="coderApiKey" type="password" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="coderBaseUrl">Base URL</label><input id="coderBaseUrl" type="text" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="coderModel">模型名称</label><input id="coderModel" type="text" placeholder="留空则继承默认配置"></div>
                     </div>
-                    <div class="field">
-                        <label for="modelName">模型名称</label>
-                        <input id="modelName" type="text" placeholder="gpt-4">
+
+                    <div class="agent-card">
+                        <h3>Safety</h3>
+                        <div class="field"><label for="safetyApiKey">API Key</label><input id="safetyApiKey" type="password" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="safetyBaseUrl">Base URL</label><input id="safetyBaseUrl" type="text" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="safetyModel">模型名称</label><input id="safetyModel" type="text" placeholder="留空则继承默认配置"></div>
                     </div>
+
+                    <div class="agent-card">
+                        <h3>Architect</h3>
+                        <div class="field"><label for="architectApiKey">API Key</label><input id="architectApiKey" type="password" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="architectBaseUrl">Base URL</label><input id="architectBaseUrl" type="text" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="architectModel">模型名称</label><input id="architectModel" type="text" placeholder="留空则继承默认配置"></div>
+                    </div>
+
+                    <div class="agent-card">
+                        <h3>Protocol Expert</h3>
+                        <div class="field"><label for="protocolApiKey">API Key</label><input id="protocolApiKey" type="password" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="protocolBaseUrl">Base URL</label><input id="protocolBaseUrl" type="text" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="protocolModel">模型名称</label><input id="protocolModel" type="text" placeholder="留空则继承默认配置"></div>
+                    </div>
+
                     <div class="actions">
                         <button class="primary" id="saveSettingsBtn">保存配置</button>
                         <button class="ghost" id="refreshSettingsBtn">重新读取</button>
@@ -493,7 +247,9 @@
                                 <option value="">手动输入</option>
                                 <option value="写一个符合 MISRA C 的 CAN 消息发送辅助函数。">CAN 消息发送辅助函数</option>
                                 <option value="实现一个 LIN PID 奇偶校验辅助函数。">LIN PID 奇偶校验辅助函数</option>
-                                <option value="写一个使用 Pydantic 的用户数据模型。">Pydantic 用户数据模型</option>
+                                <option value="设计一个 automotive ethernet 帧解析器并校验 VLAN 字段。">Automotive Ethernet 帧解析器</option>
+                                <option value="实现 SOME/IP 请求解析器并校验 session。">SOME/IP 请求解析器</option>
+                                <option value="实现 UDS 安全访问和诊断会话处理。">UDS 安全访问处理</option>
                             </select>
                         </div>
                     </div>
@@ -507,28 +263,9 @@
                     </div>
                     <div class="actions">
                         <button class="primary" id="generateBtn">开始生成</button>
-                        <button class="secondary" id="refreshArtifactsBtn">刷新产物列表</button>
                         <button class="warn" id="clearResultBtn">清空当前结果</button>
                     </div>
                     <div class="inline-message" id="generateMessage"></div>
-                </div>
-
-                <div class="panel">
-                    <h2>产物浏览</h2>
-                    <div class="field">
-                        <label for="artifactSearch">文件搜索</label>
-                        <input id="artifactSearch" type="text" placeholder="按文件名筛选日志或代码产物">
-                    </div>
-                    <div class="tabs">
-                        <div class="tab active" data-artifact-tab="logs">日志</div>
-                        <div class="tab" data-artifact-tab="outputs">代码产物</div>
-                    </div>
-                    <div class="tab-panel active" id="artifact-logs">
-                        <div class="artifact-list" id="logList"></div>
-                    </div>
-                    <div class="tab-panel" id="artifact-outputs">
-                        <div class="artifact-list" id="outputList"></div>
-                    </div>
                 </div>
             </div>
 
@@ -539,22 +276,10 @@
                         <div class="status-badge" id="statusBadge">等待操作</div>
                         <div class="muted" id="statusText">还没有开始生成任务。</div>
                         <div class="meta-grid">
-                            <div class="meta-item">
-                                <span>会话 ID</span>
-                                <strong id="sessionId">-</strong>
-                            </div>
-                            <div class="meta-item">
-                                <span>迭代次数</span>
-                                <strong id="iterations">-</strong>
-                            </div>
-                            <div class="meta-item">
-                                <span>日志文件</span>
-                                <strong id="logFile">-</strong>
-                            </div>
-                            <div class="meta-item">
-                                <span>输出文件</span>
-                                <strong id="outputFile">-</strong>
-                            </div>
+                            <div class="meta-item"><span>会话 ID</span><strong id="sessionId">-</strong></div>
+                            <div class="meta-item"><span>迭代次数</span><strong id="iterations">-</strong></div>
+                            <div class="meta-item"><span>日志文件</span><strong id="logFile">-</strong></div>
+                            <div class="meta-item"><span>输出文件</span><strong id="outputFile">-</strong></div>
                         </div>
                     </div>
                 </div>
@@ -564,36 +289,17 @@
                         <div class="tab active" data-main-tab="code">生成代码</div>
                         <div class="tab" data-main-tab="reviews">审查与历史</div>
                         <div class="tab" data-main-tab="protocol">协议检查项</div>
-                        <div class="tab" data-main-tab="artifact">文件内容</div>
                     </div>
 
                     <div class="tab-panel active" id="panel-code">
-                        <div class="toolbar">
-                            <input id="codeSearch" type="text" placeholder="在生成代码中搜索关键字">
-                            <button class="ghost" id="copyCodeBtn">复制代码</button>
-                            <button class="ghost" id="downloadCodeBtn">下载代码</button>
-                        </div>
                         <div class="code-view" id="codeView">这里会显示生成的代码。</div>
                     </div>
-
                     <div class="tab-panel" id="panel-reviews">
-                        <div class="section-label">当前活动问题</div>
                         <div class="review-list" id="reviewList"></div>
-                        <div class="section-label">历史问题</div>
-                        <div class="review-list" id="historyList"></div>
+                        <div class="review-list" id="historyList" style="margin-top: 14px;"></div>
                     </div>
-
                     <div class="tab-panel" id="panel-protocol">
                         <div class="review-list" id="protocolList"></div>
-                    </div>
-
-                    <div class="tab-panel" id="panel-artifact">
-                        <div class="toolbar">
-                            <input id="artifactContentSearch" type="text" placeholder="在文件内容中搜索关键字">
-                            <button class="ghost" id="copyArtifactBtn">复制内容</button>
-                            <button class="ghost" id="downloadArtifactBtn">下载文件</button>
-                        </div>
-                        <div class="text-view light" id="artifactView">选择左侧产物文件后，这里会显示内容。</div>
                     </div>
                 </div>
             </div>
@@ -603,9 +309,7 @@
     <script>
         const state = {
             settings: null,
-            artifacts: { logs: [], outputs: [] },
             lastResult: null,
-            selectedArtifact: null,
         };
 
         const $ = (id) => document.getElementById(id);
@@ -616,48 +320,14 @@
             el.className = isError ? 'inline-message error' : 'inline-message';
         }
 
-        function escapeHtml(text) {
-            return String(text || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
-        function highlightText(text, keyword) {
-            const safeText = escapeHtml(text);
-            if (!keyword) {
-                return safeText;
-            }
-            const escapedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            return safeText.replace(new RegExp(escapedKeyword, 'gi'), (match) => `<mark>${match}</mark>`);
-        }
-
-        function formatTimestamp(timestamp) {
-            if (!timestamp) return '-';
-            try {
-                return new Date(timestamp * 1000).toLocaleString('zh-CN');
-            } catch {
-                return String(timestamp);
-            }
-        }
-
         function switchTabs(attr) {
             document.querySelectorAll(`[data-${attr}]`).forEach((tab) => {
                 tab.addEventListener('click', () => {
                     document.querySelectorAll(`[data-${attr}]`).forEach((node) => node.classList.remove('active'));
                     tab.classList.add('active');
-
                     const value = tab.getAttribute(`data-${attr}`);
-                    if (attr === 'main-tab') {
-                        document.querySelectorAll('[id^="panel-"]').forEach((panel) => panel.classList.remove('active'));
-                        $(`panel-${value}`).classList.add('active');
-                    }
-                    if (attr === 'artifact-tab') {
-                        document.querySelectorAll('[id^="artifact-"]').forEach((panel) => panel.classList.remove('active'));
-                        $(`artifact-${value}`).classList.add('active');
-                    }
+                    document.querySelectorAll('[id^="panel-"]').forEach((panel) => panel.classList.remove('active'));
+                    $(`panel-${value}`).classList.add('active');
                 });
             });
         }
@@ -674,55 +344,48 @@
             return response.json();
         }
 
-        async function copyText(text, successMessageTarget) {
-            if (!text) {
-                setMessage(successMessageTarget, '当前没有可复制的内容。', true);
-                return;
-            }
-            await navigator.clipboard.writeText(text);
-            setMessage(successMessageTarget, '内容已复制到剪贴板。');
+        function readAgentSection(prefix) {
+            return {
+                api_key: $(`${prefix}ApiKey`).value.trim(),
+                base_url: $(`${prefix}BaseUrl`).value.trim(),
+                model: $(`${prefix}Model`).value.trim(),
+            };
         }
 
-        function downloadText(filename, content) {
-            const blob = new Blob([content || ''], { type: 'text/plain;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = filename;
-            link.click();
-            URL.revokeObjectURL(url);
-        }
-
-        function clearCurrentResult() {
-            state.lastResult = null;
-            $('codeView').textContent = '这里会显示生成的代码。';
-            $('reviewList').innerHTML = '';
-            $('historyList').innerHTML = '';
-            $('protocolList').innerHTML = '';
-            renderStatus(null);
-            setMessage('generateMessage', '当前结果已清空。');
+        function writeAgentSection(prefix, data) {
+            $(`${prefix}ApiKey`).value = "";
+            $(`${prefix}BaseUrl`).value = data?.base_url || "";
+            $(`${prefix}Model`).value = data?.model || "";
         }
 
         async function loadSettings() {
             const data = await request('/api/settings');
             state.settings = data;
-            $('baseUrl').value = data.llm_base_url || '';
-            $('modelName').value = data.llm_model || '';
-            $('apiKey').value = '';
-            $('stat-config').textContent = data.llm_api_key_set ? '已配置' : '未配置';
+
+            writeAgentSection("default", data.default);
+            writeAgentSection("coder", data.agents?.coder);
+            writeAgentSection("safety", data.agents?.safety);
+            writeAgentSection("architect", data.agents?.architect);
+            writeAgentSection("protocol", data.agents?.protocol_expert);
+
+            $('stat-config').textContent = data.default?.api_key_set ? '已配置' : '未配置';
             setMessage(
                 'settingsMessage',
-                data.llm_api_key_set
-                    ? `当前已保存密钥：${data.llm_api_key_masked || '已设置'}`
-                    : '当前尚未保存 API Key。'
+                data.default?.api_key_set
+                    ? `默认密钥：${data.default.api_key_masked || '已设置'}`
+                    : '默认模型配置尚未完成。'
             );
         }
 
         async function saveSettingsAction() {
             const payload = {
-                llm_api_key: $('apiKey').value.trim(),
-                llm_base_url: $('baseUrl').value.trim(),
-                llm_model: $('modelName').value.trim(),
+                default: readAgentSection("default"),
+                agents: {
+                    coder: readAgentSection("coder"),
+                    safety: readAgentSection("safety"),
+                    architect: readAgentSection("architect"),
+                    protocol_expert: readAgentSection("protocol"),
+                },
             };
 
             const data = await request('/api/settings', {
@@ -730,65 +393,8 @@
                 body: JSON.stringify(payload),
             });
             state.settings = data;
-            $('apiKey').value = '';
-            $('stat-config').textContent = data.llm_api_key_set ? '已配置' : '未配置';
-            setMessage('settingsMessage', '配置已保存到本机用户目录。');
-        }
-
-        async function loadArtifacts() {
-            const data = await request('/api/artifacts');
-            state.artifacts = data;
-            const total = (data.logs?.length || 0) + (data.outputs?.length || 0);
-            $('stat-artifacts').textContent = String(total);
-            renderArtifactList();
-        }
-
-        function getFilteredArtifacts(items) {
-            const keyword = $('artifactSearch').value.trim().toLowerCase();
-            if (!keyword) {
-                return items;
-            }
-            return items.filter((item) => item.name.toLowerCase().includes(keyword));
-        }
-
-        function renderArtifactList() {
-            renderArtifactSection('logList', getFilteredArtifacts(state.artifacts.logs || []), 'log');
-            renderArtifactSection('outputList', getFilteredArtifacts(state.artifacts.outputs || []), 'output');
-        }
-
-        function renderArtifactSection(targetId, items, kind) {
-            const target = $(targetId);
-            if (!items.length) {
-                target.innerHTML = '<div class="artifact-item"><strong>暂无文件</strong><small>当前筛选条件下没有可浏览的内容。</small></div>';
-                return;
-            }
-
-            target.innerHTML = items.map((item) => `
-                <div class="artifact-item">
-                    <strong>${item.name}</strong>
-                    <small>修改时间：${formatTimestamp(item.updated_at)} · 大小：${item.size} 字节</small>
-                    <div class="artifact-actions">
-                        <button class="ghost" onclick="openArtifact('${kind}', '${encodeURIComponent(item.name)}')">查看内容</button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        async function openArtifact(kind, encodedName) {
-            const filename = decodeURIComponent(encodedName);
-            const data = await request(`/api/artifacts/${kind}/${encodeURIComponent(filename)}`);
-            state.selectedArtifact = data;
-            document.querySelectorAll('[data-main-tab]').forEach((tab) => tab.classList.remove('active'));
-            document.querySelector('[data-main-tab="artifact"]').classList.add('active');
-            document.querySelectorAll('[id^="panel-"]').forEach((panel) => panel.classList.remove('active'));
-            $('panel-artifact').classList.add('active');
-            renderArtifactContent();
-        }
-
-        function renderArtifactContent() {
-            const content = state.selectedArtifact?.content || '文件为空。';
-            const keyword = $('artifactContentSearch').value.trim();
-            $('artifactView').innerHTML = highlightText(content, keyword);
+            $('stat-config').textContent = data.default?.api_key_set ? '已配置' : '未配置';
+            setMessage('settingsMessage', '默认与各智能体配置已保存。');
         }
 
         function renderStatus(result) {
@@ -800,17 +406,12 @@
             } else if (status === 'failed' || status === 'error') {
                 badge.className = 'status-badge error';
                 badge.textContent = `当前状态：${status}`;
-            } else if (status === 'idle') {
-                badge.className = 'status-badge';
-                badge.textContent = '等待操作';
             } else {
                 badge.className = 'status-badge';
-                badge.textContent = `当前状态：${status}`;
+                badge.textContent = status === 'idle' ? '等待操作' : `当前状态：${status}`;
             }
 
-            $('statusText').textContent = result
-                ? '生成任务已完成，可以继续查看代码、审查意见和产物文件。'
-                : '还没有开始生成任务。';
+            $('statusText').textContent = result ? '生成任务已完成。' : '还没有开始生成任务。';
             $('sessionId').textContent = result?.session_id || '-';
             $('iterations').textContent = result?.iterations ?? '-';
             $('logFile').textContent = result?.log_file || '-';
@@ -822,46 +423,22 @@
         function renderResult(result) {
             state.lastResult = result;
             renderStatus(result);
-            renderCodeView();
+            $('codeView').textContent = result?.code || '这里会显示生成的代码。';
 
             const reviews = result?.reviews || [];
             $('reviewList').innerHTML = reviews.length
-                ? reviews.map((review) => `
-                    <div class="review-item">
-                        <strong>[${review.severity}] ${review.agent}</strong>
-                        <div>${review.message}</div>
-                        <small>行号：${review.line_number ?? '-'} · 首次出现迭代：${review.first_seen_iteration ?? '-'}</small>
-                    </div>
-                `).join('')
-                : '<div class="review-item"><strong>当前无阻塞审查意见</strong><small>本次生成结束后没有留下活动问题。</small></div>';
+                ? reviews.map((review) => `<div class="review-item"><strong>[${review.severity}] ${review.agent}</strong><div>${review.message}</div></div>`).join('')
+                : '<div class="review-item"><strong>当前无阻塞审查意见</strong></div>';
 
             const history = result?.review_history || [];
             $('historyList').innerHTML = history.length
-                ? history.map((review) => `
-                    <div class="review-item">
-                        <strong>历史问题 · ${review.agent}</strong>
-                        <div>${review.message}</div>
-                        <small>活动中：${review.active ? '是' : '否'} · 归档轮次：${review.archived_at_iteration ?? '-'} · 原因：${review.archive_reason ?? '-'} · 已解决轮次：${review.resolved_at_iteration ?? '-'}</small>
-                    </div>
-                `).join('')
-                : '<div class="review-item"><strong>暂无历史问题</strong><small>这里会显示返工过程中的问题生命周期。</small></div>';
+                ? history.map((review) => `<div class="review-item"><strong>历史问题 · ${review.agent}</strong><div>${review.message}</div></div>`).join('')
+                : '<div class="review-item"><strong>暂无历史问题</strong></div>';
 
             const protocolFindings = result?.protocol_findings || [];
             $('protocolList').innerHTML = protocolFindings.length
-                ? protocolFindings.map((finding) => `
-                    <div class="review-item">
-                        <strong>[${finding.severity}] ${finding.protocol} / ${finding.check_id}</strong>
-                        <div>${finding.message}</div>
-                        <small>${finding.category} · 建议：${finding.recommendation}</small>
-                    </div>
-                `).join('')
-                : '<div class="review-item"><strong>暂无协议检查项</strong><small>协议专家未命中 CAN / LIN 场景时，这里会为空。</small></div>';
-        }
-
-        function renderCodeView() {
-            const code = state.lastResult?.code || '这里会显示生成的代码。';
-            const keyword = $('codeSearch').value.trim();
-            $('codeView').innerHTML = highlightText(code, keyword);
+                ? protocolFindings.map((finding) => `<div class="review-item"><strong>[${finding.severity}] ${finding.protocol} / ${finding.check_id}</strong><div>${finding.message}</div></div>`).join('')
+                : '<div class="review-item"><strong>暂无协议检查项</strong></div>';
         }
 
         async function generate() {
@@ -869,9 +446,15 @@
                 code: $('prompt').value.trim(),
                 language: $('language').value,
                 context: $('context').value.trim(),
-                llm_api_key: $('apiKey').value.trim(),
-                llm_base_url: $('baseUrl').value.trim(),
-                llm_model: $('modelName').value.trim(),
+                default_api_key: $('defaultApiKey').value.trim(),
+                default_base_url: $('defaultBaseUrl').value.trim(),
+                default_model: $('defaultModel').value.trim(),
+                agents: {
+                    coder: readAgentSection("coder"),
+                    safety: readAgentSection("safety"),
+                    architect: readAgentSection("architect"),
+                    protocol_expert: readAgentSection("protocol"),
+                },
             };
 
             if (!payload.code) {
@@ -885,13 +468,21 @@
                 body: JSON.stringify(payload),
             });
             renderResult(result);
-            await loadArtifacts();
             setMessage('generateMessage', '生成完成，结果已刷新。');
+        }
+
+        function clearCurrentResult() {
+            state.lastResult = null;
+            $('codeView').textContent = '这里会显示生成的代码。';
+            $('reviewList').innerHTML = '';
+            $('historyList').innerHTML = '';
+            $('protocolList').innerHTML = '';
+            renderStatus(null);
+            setMessage('generateMessage', '当前结果已清空。');
         }
 
         async function init() {
             switchTabs('main-tab');
-            switchTabs('artifact-tab');
 
             $('samplePrompt').addEventListener('change', (event) => {
                 const value = event.target.value;
@@ -899,34 +490,6 @@
                     $('prompt').value = value;
                 }
             });
-
-            $('artifactSearch').addEventListener('input', renderArtifactList);
-            $('codeSearch').addEventListener('input', renderCodeView);
-            $('artifactContentSearch').addEventListener('input', renderArtifactContent);
-
-            $('copyCodeBtn').addEventListener('click', async () => {
-                await copyText(state.lastResult?.code || '', 'generateMessage');
-            });
-
-            $('downloadCodeBtn').addEventListener('click', () => {
-                const filename = state.lastResult?.output_file
-                    ? state.lastResult.output_file.split(/[\\/]/).pop()
-                    : 'generated_code.txt';
-                downloadText(filename, state.lastResult?.code || '');
-                setMessage('generateMessage', '代码文件已开始下载。');
-            });
-
-            $('copyArtifactBtn').addEventListener('click', async () => {
-                await copyText(state.selectedArtifact?.content || '', 'generateMessage');
-            });
-
-            $('downloadArtifactBtn').addEventListener('click', () => {
-                const filename = state.selectedArtifact?.name || 'artifact.txt';
-                downloadText(filename, state.selectedArtifact?.content || '');
-                setMessage('generateMessage', '文件内容已开始下载。');
-            });
-
-            $('clearResultBtn').addEventListener('click', clearCurrentResult);
 
             $('saveSettingsBtn').addEventListener('click', async () => {
                 try {
@@ -944,15 +507,6 @@
                 }
             });
 
-            $('refreshArtifactsBtn').addEventListener('click', async () => {
-                try {
-                    await loadArtifacts();
-                    setMessage('generateMessage', '产物列表已刷新。');
-                } catch (error) {
-                    setMessage('generateMessage', error.message, true);
-                }
-            });
-
             $('generateBtn').addEventListener('click', async () => {
                 try {
                     await generate();
@@ -962,16 +516,12 @@
                 }
             });
 
-            try {
-                await loadSettings();
-                await loadArtifacts();
-                renderStatus(null);
-            } catch (error) {
-                setMessage('generateMessage', error.message, true);
-            }
+            $('clearResultBtn').addEventListener('click', clearCurrentResult);
+
+            await loadSettings();
+            renderStatus(null);
         }
 
-        window.openArtifact = openArtifact;
         init();
     </script>
 </body>

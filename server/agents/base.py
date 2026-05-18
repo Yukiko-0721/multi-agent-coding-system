@@ -5,18 +5,20 @@
 from abc import ABC, abstractmethod
 
 from core.state import State
+from llm.client import LLMConfig
 
 
 class Agent(ABC):
     """
     智能体抽象基类。
 
-    所有智能体（如 Coder、Safety Officer、Architect）都继承自该类。
+    所有智能体都继承自该类。
     """
 
-    def __init__(self, name: str, use_llm: bool = True):
+    def __init__(self, name: str, use_llm: bool = True, llm_config: LLMConfig | None = None):
         self.name = name
         self.use_llm = use_llm
+        self.llm_config = llm_config
         self._llm_client = None
 
     @property
@@ -25,7 +27,10 @@ class Agent(ABC):
         if self._llm_client is None:
             from llm.client import create_llm_client
 
-            self._llm_client = create_llm_client(use_mock=not self.use_llm)
+            self._llm_client = create_llm_client(
+                use_mock=not self.use_llm,
+                config=self.llm_config,
+            )
         return self._llm_client
 
     @abstractmethod

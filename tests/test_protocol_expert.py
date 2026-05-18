@@ -42,7 +42,7 @@ def test_ethernet_guidance_is_added():
 
 
 def test_someip_guidance_is_added():
-    state = State(user_requirement="Implement SOME/IP request parser with service id and session validation.")
+    state = State(user_requirement="Implement SOME/IP request parser with eventgroup and service discovery support.")
     state = VehicleProtocolExpertAgent().process(state)
 
     assert "### SOME/IP" in state.context
@@ -84,7 +84,7 @@ def test_protocol_finding_summary():
 
 
 def test_protocol_expert_uses_llm_prompt_when_enabled():
-    state = State(user_requirement="Write a SOME/IP request parser with session checks.")
+    state = State(user_requirement="Write a SOME/IP request parser with eventgroup handling.")
     agent = VehicleProtocolExpertAgent(use_llm=True)
 
     updated = agent.process(state)
@@ -93,6 +93,14 @@ def test_protocol_expert_uses_llm_prompt_when_enabled():
     assert "生成约束：" in updated.context
     assert "审查清单：" in updated.context
     assert "结构化检查项：" in updated.context
+
+
+def test_uds_does_not_accidentally_match_someip():
+    state = State(user_requirement="实现 UDS 安全访问和诊断会话处理，包含 SID、sub-function、seed/key 校验和失败锁定机制。")
+    updated = VehicleProtocolExpertAgent().process(state)
+
+    assert "### UDS" in updated.context
+    assert "### SOME/IP" not in updated.context
 
 
 def main():
@@ -104,6 +112,7 @@ def main():
     test_guidance_is_idempotent()
     test_protocol_finding_summary()
     test_protocol_expert_uses_llm_prompt_when_enabled()
+    test_uds_does_not_accidentally_match_someip()
     print("Protocol expert tests passed.")
 
 

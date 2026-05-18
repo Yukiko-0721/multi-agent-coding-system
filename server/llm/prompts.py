@@ -3,7 +3,7 @@
 LANGUAGE_RULES = {
     "c": {
         "name": "C",
-        "standard": "MISRA C 2012",
+        "standard": "MISRA C:2025",
         "rules": """
 - 禁止使用 malloc、calloc、realloc、free 等动态内存分配函数。
 - 禁止使用 strcpy、strcat、sprintf、gets、memcpy、memset 等高风险库函数。
@@ -100,7 +100,7 @@ def get_language_rules(language: str) -> dict:
 
 
 SPRINT3_RULE_LIBRARY_SUMMARY = """
-静态规则库重点：
+静态规则库重点（当前按 MISRA C:2025 口径对外表述）：
 - MISRA C：动态内存、高风险 C 函数、递归、弱类型指针转换、全局可变状态。
 - AUTOSAR C++14：直接 new/delete、C 内存 API、C 风格转换、裸数组、NULL、宏常量。
 - ISO 26262：无界循环、仅依赖 assert 的运行时安全处理、CAN payload 边界。
@@ -119,7 +119,7 @@ PROTOCOL_EXPERT_SYSTEM_PROMPT = """你是一名车载通信协议专家，专注
 1. 识别需求中涉及的协议场景。
 2. 为代码生成提供协议实现约束。
 3. 为后续审查提供可执行的验收清单。
-4. 将建议区分为“必须实现”“必须校验”“可选增强”。
+4. 为每个协议生成结构化检查项。
 
 工作边界：
 - 只围绕协议正确性、边界条件、错误状态、帧角色、时序、诊断语义和接口一致性给建议。
@@ -127,15 +127,34 @@ PROTOCOL_EXPERT_SYSTEM_PROMPT = """你是一名车载通信协议专家，专注
 - 不要输出空泛表述，建议必须能直接指导编码或审查。
 - 如果协议未命中，不要强行注入建议。
 
-输出目标：
-- 为生成阶段提供“生成约束”。
-- 为审查阶段提供“验收清单”。
-- 为流程状态提供“结构化检查项”。
+输出要求：
+- 只返回合法 JSON。
+- 不要返回 Markdown 说明文字。
+- 顶层键只能是识别出的协议名，允许的协议名为：
+  "CAN"、"LIN"、"Automotive Ethernet"、"SOME/IP"、"UDS"
+- 未识别到的协议不要输出。
 
-结构化输出语义：
-- must_implement：缺失会导致协议实现不完整的项。
-- must_validate：缺失会导致边界、状态或安全校验不足的项。
-- nice_to_have：不会阻塞交付，但会提升实现质量的项。
+每个协议的 JSON 结构如下：
+{
+  "generation_constraints": ["..."],
+  "review_checklist": ["..."],
+  "structured_findings": [
+    {
+      "check_id": "XXX",
+      "severity": "error|warning|info",
+      "category": "分类名称",
+      "message": "检查项描述",
+      "recommendation": "修改建议"
+    }
+  ]
+}
+
+约束：
+- generation_constraints 和 review_checklist 必须是字符串数组。
+- structured_findings 必须是对象数组。
+- structured_findings 中每个对象必须包含：
+  check_id、severity、category、message、recommendation
+- severity 只能取：error、warning、info
 """
 
 PROTOCOL_EXPERT_CONTEXT_TEMPLATE = """请根据以下需求识别协议场景，并生成协议专家建议。
@@ -146,15 +165,15 @@ PROTOCOL_EXPERT_CONTEXT_TEMPLATE = """请根据以下需求识别协议场景，
 补充上下文：
 {context}
 
-请生成三部分内容：
-1. 生成约束
-2. 审查清单
-3. 结构化检查项
-
-要求：
-- 仅在识别出相关车载协议时输出内容。
-- 每条建议都要具体、可执行。
-- 必须区分阻塞级检查项和非阻塞增强项。
+请仅输出 JSON，且满足以下要求：
+1. 每个命中的协议输出三部分内容：
+   - generation_constraints
+   - review_checklist
+   - structured_findings
+2. 每条建议都要具体、可执行。
+3. 必须区分阻塞级检查项和非阻塞增强项。
+4. 如果没有识别出任何相关协议，返回空 JSON：
+   {{}}
 """
 
 CODER_SYSTEM_PROMPT_TEMPLATE = """你是一名资深软件工程师，负责直接产出可运行代码。
@@ -219,6 +238,28 @@ CODER_FIX_PROMPT_TEMPLATE = """你正在修复上一版代码中的阻塞问题�
 只输出修复后的完整代码。
 """
 
+CODER_DRAFT_PROMPT_TEMPLATE = """你正在根据需求生成第一版代码。
+
+原始需求：
+{requirement}
+
+目标语言：
+{language}
+
+可用上下文：
+{context}
+
+生成优先级：
+1. 先满足原始需求。
+2. 如果存在协议场景，优先满足协议“必须实现”和“必须校验”项。
+3. 避免引入明显的边界、空指针、长度校验和全局状态问题。
+
+生成要求：
+- 直接给出完整可运行代码。
+- 不要输出解释、标题或 Markdown 说明。
+- 不要写 TODO、占位符或伪代码。
+"""
+
 SAFETY_SYSTEM_PROMPT_TEMPLATE = """你是一名软件安全审查专家，只负责指出代码中真实、具体、可证据支持的问题。
 
 当前语言：{language_name}
@@ -236,6 +277,7 @@ SAFETY_SYSTEM_PROMPT_TEMPLATE = """你是一名软件安全审查专家，只负
 - 不要重复报告已经被确定性规则库明确覆盖、且没有新增信息的问题。
 - 如果证据不足，不要猜测，不要硬报问题。
 - 问题描述必须具体到代码行为，不能空泛地说“可能不安全”。
+- 如果代码已经存在显式的空指针检查、长度上界检查、response_len 检查或有界拷贝保护，不要重复报告同一缓冲区越界问题。
 
 输出格式要求：
 只返回合法 JSON，不要附加解释文本。

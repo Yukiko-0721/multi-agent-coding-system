@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "server"))
 
 from agents.coder import CoderAgent
 from core.orchestrator import Orchestrator
-from core.state import Review, ReviewSeverity, State, WorkflowStatus
+from core.state import ProtocolFinding, Review, ReviewSeverity, State, WorkflowStatus
 
 
 def test_can_message_workflow():
@@ -111,6 +111,61 @@ def test_protocol_findings_participate_in_workflow_blocking():
     assert any(finding.protocol == "LIN" for finding in state.protocol_findings)
 
 
+def test_coder_includes_protocol_blockers_in_first_draft_prompt():
+    state = State(
+        user_requirement="Implement a LIN schedule table and PID checksum helper.",
+        language="c",
+        context="## 车载协议专家建议\n\n### LIN\n生成约束：\n- 计算并校验 protected identifier 的奇偶校验位。",
+    )
+    state.add_protocol_finding(
+        ProtocolFinding(
+            protocol="LIN",
+            check_id="LIN-PID-PARITY",
+            category="PID 校验",
+            severity=ReviewSeverity.ERROR,
+            message="LIN protected identifier 应计算并校验奇偶校验位。",
+            recommendation="实现 lin_make_pid 或 lin_validate_pid。",
+        )
+    )
+
+    prompt = CoderAgent(use_llm=False)._format_generation_context(state)
+
+    assert "协议必须实现/必须校验项" in prompt
+    assert "LIN-PID-PARITY" in prompt
+
+
+def test_coder_includes_protocol_blockers_in_fix_prompt():
+    state = State(
+        user_requirement="Implement UDS security access and diagnostic session handling.",
+        language="c",
+        previous_code="int main(void) { return 0; }",
+    )
+    state.add_review(
+        Review(
+            agent="Safety Officer",
+            severity=ReviewSeverity.ERROR,
+            message="[UDS-SERVICE-VALIDATION] Missing SID validation.",
+            line_number=1,
+        )
+    )
+    state.add_protocol_finding(
+        ProtocolFinding(
+            protocol="UDS",
+            check_id="UDS-SECURITY-ACCESS",
+            category="安全访问",
+            severity=ReviewSeverity.ERROR,
+            message="UDS SecurityAccess 应包含种子/密钥校验、失败计数和锁定机制。",
+            recommendation="增加 seed/key 校验和锁定处理。",
+        )
+    )
+
+    prompt = CoderAgent(use_llm=False)._format_fix_requirements(state)
+
+    assert "必须关闭的当前审查问题" in prompt
+    assert "协议必须实现/必须校验项" in prompt
+    assert "UDS-SECURITY-ACCESS" in prompt
+
+
 def main():
     test_can_message_workflow()
     test_python_workflow()
@@ -118,6 +173,8 @@ def main():
     test_review_history_is_preserved_when_coder_submits_new_revision()
     test_duplicate_review_reuses_existing_history_entry()
     test_protocol_findings_participate_in_workflow_blocking()
+    test_coder_includes_protocol_blockers_in_first_draft_prompt()
+    test_coder_includes_protocol_blockers_in_fix_prompt()
     print("Workflow tests passed.")
 
 

@@ -27,7 +27,7 @@ class LLMConfig:
 
 
 class LLMClient:
-    """兼容 OpenAI Chat Completions 的真实客户端。"""
+    """基于 OpenAI SDK 的兼容式客户端。"""
 
     def __init__(self, config: Optional[LLMConfig] = None):
         self.config = config or self._load_from_env()
@@ -69,9 +69,34 @@ class LLMClient:
             messages=messages,
             temperature=temperature if temperature is not None else self.config.temperature,
             max_tokens=max_tokens or self.config.max_tokens,
+            stream=True,
         )
 
-        return response.choices[0].message.content or ""
+        chunks: list[str] = []
+        reasoning_chunks: list[str] = []
+
+        for chunk in response:
+            choices = getattr(chunk, "choices", None)
+            if not choices:
+                continue
+
+            delta = choices[0].delta
+            content = getattr(delta, "content", None)
+            reasoning_content = getattr(delta, "reasoning_content", None)
+
+            if content:
+                chunks.append(content)
+            if reasoning_content:
+                reasoning_chunks.append(reasoning_content)
+
+        content_text = "".join(chunks).strip()
+        reasoning_text = "".join(reasoning_chunks).strip()
+
+        if content_text:
+            return content_text
+        if reasoning_text:
+            return reasoning_text
+        return ""
 
 
 class MockLLMClient:
@@ -306,9 +331,12 @@ bool can_prepare_message(can_message_t * const message,
 ```'''
 
 
-def create_llm_client(use_mock: bool = False) -> ChatClient:
+def create_llm_client(
+    use_mock: bool = False,
+    config: Optional[LLMConfig] = None,
+) -> ChatClient:
     """创建真实或 Mock 的 LLM 客户端。"""
 
     if use_mock:
         return MockLLMClient()
-    return LLMClient()
+    return LLMClient(config=config)

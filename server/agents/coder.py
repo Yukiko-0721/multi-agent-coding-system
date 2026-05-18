@@ -2,8 +2,9 @@
 import re
 
 from agents.base import Agent
-from core.state import State, WorkflowStatus
+from core.state import ReviewSeverity, State, WorkflowStatus
 from llm.prompts import (
+    CODER_DRAFT_PROMPT_TEMPLATE,
     CODER_FIX_PROMPT_TEMPLATE,
     format_reviews_for_prompt,
     get_coder_system_prompt,
@@ -13,8 +14,8 @@ from llm.prompts import (
 class CoderAgent(Agent):
     """使用真实或 Mock LLM 客户端生成源代码。"""
 
-    def __init__(self, use_llm: bool = True):
-        super().__init__("Coder", use_llm=use_llm)
+    def __init__(self, use_llm: bool = True, llm_config=None):
+        super().__init__("Coder", use_llm=use_llm, llm_config=llm_config)
 
     def process(self, state: State) -> State:
         self.log(f"收到需求: {state.user_requirement}")
@@ -39,39 +40,81 @@ class CoderAgent(Agent):
         system_prompt = get_coder_system_prompt(state.language)
 
         if not state.previous_code:
-            user_prompt = (
-                f"需求: {state.user_requirement}\n"
-                f"语言: {state.language}\n"
-                f"{self._format_context(state)}"
+            user_prompt = CODER_DRAFT_PROMPT_TEMPLATE.format(
+                requirement=state.user_requirement,
+                language=state.language,
+                context=self._format_generation_context(state),
             )
-            messages = [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ]
         else:
-            reviews_text = format_reviews_for_prompt(state.reviews)
-            extra_guidance = self._format_context(state)
-            fix_prompt = CODER_FIX_PROMPT_TEMPLATE.format(
+            user_prompt = CODER_FIX_PROMPT_TEMPLATE.format(
                 code=state.previous_code,
-                reviews=f"{reviews_text}\n{extra_guidance}".strip(),
+                reviews=self._format_fix_requirements(state),
                 requirement=state.user_requirement,
             )
-            messages = [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": fix_prompt},
-            ]
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
 
         response = self.llm_client.chat(messages)
         return self._extract_code_from_response(response)
 
-    def _format_context(self, state: State) -> str:
-        parts = []
+    def _format_generation_context(self, state: State) -> str:
+        parts: list[str] = []
+
         if state.context.strip():
-            parts.append(f"上下文:\n{state.context.strip()}")
+            parts.append(f"上下文：\n{state.context.strip()}")
+
+        blocking_protocol_items = [
+            finding
+            for finding in state.protocol_findings
+            if finding.severity in {ReviewSeverity.ERROR, ReviewSeverity.CRITICAL}
+        ]
+        if blocking_protocol_items:
+            lines = ["协议必须实现/必须校验项："]
+            for finding in blocking_protocol_items:
+                lines.append(
+                    f"- [{finding.protocol}] {finding.check_id}: {finding.message}；建议：{finding.recommendation}"
+                )
+            parts.append("\n".join(lines))
+
         if state.architect_suggestions:
-            suggestions = "\n".join(f"- {item}" for item in state.architect_suggestions)
-            parts.append(f"额外建议:\n{suggestions}")
-        return "\n\n".join(parts)
+            lines = ["额外建议："]
+            lines.extend(f"- {item}" for item in state.architect_suggestions)
+            parts.append("\n".join(lines))
+
+        return "\n\n".join(parts).strip() or "无"
+
+    def _format_fix_requirements(self, state: State) -> str:
+        sections: list[str] = []
+
+        if state.reviews:
+            sections.append("必须关闭的当前审查问题：")
+            sections.append(format_reviews_for_prompt(state.reviews))
+
+        blocking_protocol_items = [
+            finding
+            for finding in state.protocol_findings
+            if finding.severity in {ReviewSeverity.ERROR, ReviewSeverity.CRITICAL}
+        ]
+        if blocking_protocol_items:
+            lines = ["协议必须实现/必须校验项："]
+            for finding in blocking_protocol_items:
+                lines.append(
+                    f"- [{finding.protocol}] {finding.check_id}: {finding.message}；建议：{finding.recommendation}"
+                )
+            sections.append("\n".join(lines))
+
+        if state.architect_suggestions:
+            lines = ["架构建议："]
+            lines.extend(f"- {item}" for item in state.architect_suggestions)
+            sections.append("\n".join(lines))
+
+        if state.context.strip():
+            sections.append(f"补充上下文：\n{state.context.strip()}")
+
+        return "\n\n".join(sections).strip() or "无附加要求。"
 
     def _extract_code_from_response(self, response: str) -> str:
         if "```" in response:

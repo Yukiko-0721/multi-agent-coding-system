@@ -11,8 +11,8 @@ from rules import run_compliance_checks
 class SafetyAgent(Agent):
     """审查生成代码中的阻塞级安全与合规问题。"""
 
-    def __init__(self, use_llm: bool = True):
-        super().__init__("Safety Officer", use_llm=use_llm)
+    def __init__(self, use_llm: bool = True, llm_config=None):
+        super().__init__("Safety Officer", use_llm=use_llm, llm_config=llm_config)
 
     def process(self, state: State) -> State:
         self.log("开始安全审查。")
@@ -103,7 +103,10 @@ class SafetyAgent(Agent):
         if finding.check_id == "UDS-SECURITY-ACCESS":
             has_seed = "seed" in code_lower
             has_key = "key" in code_lower
-            has_counter_or_lock = "fail_count" in code_lower or "lock" in code_lower or "attempt" in code_lower
+            has_counter_or_lock = any(
+                token in code_lower
+                for token in ("fail_count", "failure_count", "lock", "attempt", "lockout")
+            )
             return not (has_seed and has_key and has_counter_or_lock)
 
         return False
@@ -131,7 +134,9 @@ class SafetyAgent(Agent):
             {"role": "user", "content": prompt},
         ]
 
+        self.log("开始调用 LLM 审查接口...")
         response = self.llm_client.chat(messages, temperature=0.3)
+        self.log("LLM 审查接口返回完成。")
         self._parse_review_response(response, state)
 
     def _parse_review_response(self, response: str, state: State) -> None:
@@ -141,17 +146,33 @@ class SafetyAgent(Agent):
                 raise json.JSONDecodeError("No JSON object found.", response, 0)
             data = json.loads(json_match.group())
 
+            existing_rule_messages = {
+                review.message
+                for review in state.reviews
+                if review.agent == self.name and review.message.startswith("[")
+            }
+
             for issue in data.get("issues", []):
                 severity_name = str(issue.get("severity", "WARNING")).upper()
                 severity = ReviewSeverity.__members__.get(
                     severity_name,
                     ReviewSeverity.WARNING,
                 )
+                message = issue.get("message", "未知问题")
+                line_number = issue.get("line")
+
+                if any(message in existing for existing in existing_rule_messages):
+                    continue
+
+                if self._is_probable_false_positive(message, line_number, state.source_code):
+                    self.log(f"忽略疑似误报: {message}")
+                    continue
+
                 review = Review(
                     agent=self.name,
                     severity=severity,
-                    message=issue.get("message", "未知问题"),
-                    line_number=issue.get("line"),
+                    message=message,
+                    line_number=line_number,
                 )
                 state.add_review(review)
                 self.log(f"LLM 发现问题: {review.message}")
@@ -168,3 +189,116 @@ class SafetyAgent(Agent):
                     message="LLM 审查响应不是合法的 JSON。",
                 )
             )
+
+    def _is_probable_false_positive(
+        self,
+        message: str,
+        line_number: int | None,
+        code: str,
+    ) -> bool:
+        return (
+            self._looks_like_uninitialized_variable_false_positive(message, line_number, code)
+            or self._looks_like_guarded_buffer_false_positive(message, line_number, code)
+            or self._looks_like_guarded_copy_false_positive(message, line_number, code)
+        )
+
+    def _looks_like_uninitialized_variable_false_positive(
+        self,
+        message: str,
+        line_number: int | None,
+        code: str,
+    ) -> bool:
+        lower = message.lower()
+        if not any(token in lower for token in ("未初始化", "可能未初始化", "uninitialized", "not initialized")):
+            return False
+
+        identifiers = re.findall(r"\b[A-Za-z_]\w*\b", message)
+        if not identifiers:
+            return False
+
+        code_lines = code.splitlines()
+        limit = len(code_lines) if line_number is None else max(0, min(line_number, len(code_lines)))
+        prefix = "\n".join(code_lines[:limit])
+
+        for identifier in identifiers:
+            if identifier.lower() in {"null", "json", "error", "warning", "critical"}:
+                continue
+            pattern = re.compile(rf"\b{re.escape(identifier)}\b\s*=\s*[^;]+;")
+            if pattern.search(prefix):
+                return True
+        return False
+
+    def _looks_like_guarded_buffer_false_positive(
+        self,
+        message: str,
+        line_number: int | None,
+        code: str,
+    ) -> bool:
+        lower = message.lower()
+        buffer_keywords = ("缓冲区", "越界", "溢出", "out of bounds", "buffer overflow")
+        if not any(token in lower for token in buffer_keywords):
+            return False
+
+        code_lines = code.splitlines()
+        if line_number is None:
+            start = 0
+            end = len(code_lines)
+        else:
+            start = max(0, line_number - 12)
+            end = min(len(code_lines), line_number + 3)
+        window = "\n".join(code_lines[start:end]).lower()
+        whole = code.lower()
+
+        has_null_guard = any(
+            token in whole
+            for token in ("response == null", "response == 0", "response_len == null", "response_len == 0")
+        )
+        has_size_guard = any(
+            token in window
+            for token in (
+                "*response_len <",
+                "*response_len <=",
+                "response_len <",
+                "response_len <=",
+                "(*response_len) >=",
+                "(*response_len) >",
+                "buffer_length",
+                "payload_length",
+                "seed_length <=",
+                "key_length <=",
+            )
+        )
+
+        return has_null_guard and has_size_guard
+
+    def _looks_like_guarded_copy_false_positive(
+        self,
+        message: str,
+        line_number: int | None,
+        code: str,
+    ) -> bool:
+        lower = message.lower()
+        if "memcpy" not in lower and "拷贝" not in lower and "复制" not in lower:
+            return False
+
+        code_lines = code.splitlines()
+        if line_number is None:
+            start = 0
+            end = len(code_lines)
+        else:
+            start = max(0, line_number - 16)
+            end = min(len(code_lines), line_number + 4)
+        window = "\n".join(code_lines[start:end]).lower()
+
+        has_explicit_copy_loop = "for (" in window and "response[" in window
+        has_memcpy = "memcpy(" in window
+        has_response_guard = any(
+            token in window
+            for token in ("*response_len", "response_len", "seed_length", "key_length", "payload_length")
+        )
+        has_bound_check = any(
+            token in window
+            for token in ("<=", ">=", "<", ">")
+        )
+
+        return (has_memcpy or has_explicit_copy_loop) and has_response_guard and has_bound_check

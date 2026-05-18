@@ -9,28 +9,43 @@ from agents.protocol_expert import CanLinProtocolExpertAgent
 from agents.safety import SafetyAgent
 from core.logger import WorkflowLogger
 from core.state import State, WorkflowStatus
+from llm.client import LLMConfig
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 
 class Orchestrator:
-    """协调 Coder、Safety Officer、CAN/LIN 协议专家和 Architect。"""
+    """协调 Coder、Safety Officer、协议专家和 Architect。"""
 
     def __init__(
         self,
         log_dir: str = "log",
         output_dir: str = "output",
         use_llm: Optional[bool] = None,
+        agent_llm_configs: Optional[dict[str, LLMConfig]] = None,
     ):
         if use_llm is None:
             use_llm = bool(os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY"))
 
         self.use_llm = use_llm
-        self.protocol_expert = CanLinProtocolExpertAgent(use_llm=False)
-        self.coder = CoderAgent(use_llm=use_llm)
-        self.safety = SafetyAgent(use_llm=use_llm)
-        self.architect = ArchitectAgent(use_llm=use_llm)
+        self.agent_llm_configs = agent_llm_configs or {}
+        self.protocol_expert = CanLinProtocolExpertAgent(
+            use_llm=use_llm,
+            llm_config=self.agent_llm_configs.get("protocol_expert"),
+        )
+        self.coder = CoderAgent(
+            use_llm=use_llm,
+            llm_config=self.agent_llm_configs.get("coder"),
+        )
+        self.safety = SafetyAgent(
+            use_llm=use_llm,
+            llm_config=self.agent_llm_configs.get("safety"),
+        )
+        self.architect = ArchitectAgent(
+            use_llm=use_llm,
+            llm_config=self.agent_llm_configs.get("architect"),
+        )
         self.logger = WorkflowLogger(log_dir=log_dir, output_dir=output_dir)
 
     def run(self, requirement: str, language: str = "c", context: str = "") -> State:
@@ -65,7 +80,7 @@ class Orchestrator:
             self.logger.log_iteration_start(iteration)
 
             if state.status == WorkflowStatus.DRAFTING:
-                print("\n[阶段 0] CAN/LIN 协议专家建议")
+                print("\n[阶段 0] 车载协议专家建议")
                 print("-" * 60)
                 finding_count_before = len(state.protocol_findings)
                 state = self.protocol_expert.process(state)

@@ -163,6 +163,8 @@ ETHERNET_PROFILE = ProtocolProfile(
         "avb",
         "tsn",
         "vlan",
+        "ether_type",
+        "ethertype",
         "mac address",
     ),
     guidance=(
@@ -208,10 +210,9 @@ SOMEIP_PROFILE = ProtocolProfile(
     keywords=(
         "some/ip",
         "someip",
+        "some/ip-sd",
         "service discovery",
         "sd message",
-        "service id",
-        "method id",
         "eventgroup",
         "rpc over ip",
     ),
@@ -263,6 +264,8 @@ UDS_PROFILE = ProtocolProfile(
         "routinecontrol",
         "readdataidentifier",
         "writedataidentifier",
+        "sub-function",
+        "seed/key",
         "iso 14229",
     ),
     guidance=(
@@ -306,8 +309,8 @@ UDS_PROFILE = ProtocolProfile(
 class VehicleProtocolExpertAgent(Agent):
     """向共享工作流状态注入车载协议约束。"""
 
-    def __init__(self, use_llm: bool = False):
-        super().__init__("Vehicle Protocol Expert", use_llm=use_llm)
+    def __init__(self, use_llm: bool = False, llm_config=None):
+        super().__init__("Vehicle Protocol Expert", use_llm=use_llm, llm_config=llm_config)
         self._profiles = (
             CAN_PROFILE,
             LIN_PROFILE,
@@ -413,6 +416,45 @@ class VehicleProtocolExpertAgent(Agent):
         self.log("协议专家 LLM 响应无法解析，回退到本地模板。")
         return ""
 
+    def _extract_json_text(self, text: str) -> str:
+        fenced_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, re.IGNORECASE)
+        if fenced_match:
+            return fenced_match.group(1).strip()
+
+        json_match = re.search(r"\{[\s\S]*\}", text)
+        if json_match:
+            return json_match.group().strip()
+
+        return ""
+
+    def _protocol_payload(self, data: dict, profile_name: str):
+        aliases = {
+            "CAN": ("CAN", "can"),
+            "LIN": ("LIN", "lin"),
+            "Automotive Ethernet": (
+                "Automotive Ethernet",
+                "automotive ethernet",
+                "automotive_ethernet",
+                "vehicle_ethernet",
+                "ethernet",
+                "车载以太网",
+            ),
+            "SOME/IP": ("SOME/IP", "some/ip", "someip", "some_ip"),
+            "UDS": ("UDS", "uds", "unified diagnostic services"),
+        }
+
+        for key in aliases.get(profile_name, (profile_name, profile_name.lower())):
+            if key in data:
+                return data[key]
+
+        protocols_block = data.get("protocols")
+        if isinstance(protocols_block, dict):
+            for key in aliases.get(profile_name, (profile_name, profile_name.lower())):
+                if key in protocols_block:
+                    return protocols_block[key]
+
+        return None
+
     def _parse_llm_guidance_response(self, response: str, protocols: List[ProtocolProfile]) -> str:
         text = response.strip()
         if not text:
@@ -421,18 +463,18 @@ class VehicleProtocolExpertAgent(Agent):
         if CONTEXT_MARKER in text:
             return text
 
-        json_match = re.search(r"\{[\s\S]*\}", text)
-        if not json_match:
+        json_text = self._extract_json_text(text)
+        if not json_text:
             return ""
 
         try:
-            data = json.loads(json_match.group())
+            data = json.loads(json_text)
         except json.JSONDecodeError:
             return ""
 
         lines = [CONTEXT_MARKER]
         for profile in protocols:
-            profile_data = data.get(profile.name) or data.get(profile.name.lower())
+            profile_data = self._protocol_payload(data, profile.name)
             if not isinstance(profile_data, dict):
                 continue
 

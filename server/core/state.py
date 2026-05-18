@@ -97,7 +97,7 @@ class State:
 
     status: WorkflowStatus = WorkflowStatus.DRAFTING
     iteration_count: int = 0
-    max_iterations: int = 5
+    max_iterations: int = 10
 
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())

@@ -14,8 +14,8 @@ from llm.prompts import (
 class ArchitectAgent(Agent):
     """在审查之后批准、驳回或放弃当前代码。"""
 
-    def __init__(self, use_llm: bool = True):
-        super().__init__("Architect", use_llm=use_llm)
+    def __init__(self, use_llm: bool = True, llm_config=None):
+        super().__init__("Architect", use_llm=use_llm, llm_config=llm_config)
 
     def process(self, state: State) -> State:
         self.log("开始进行架构决策。")

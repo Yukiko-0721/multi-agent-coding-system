@@ -32,6 +32,47 @@ int factorial(int value)
     assert "MISRA-C:17.2" in rule_ids
 
 
+def test_misra_recursion_check_does_not_false_positive_on_nested_calls():
+    code = """
+uint8_t foo(uint8_t value)
+{
+    if (value > 0U) {
+        return 1U;
+    }
+    return 0U;
+}
+
+uint8_t bar(uint8_t input)
+{
+    return foo(input);
+}
+"""
+
+    issues = run_compliance_checks(code, "c")
+    recursion_issues = [issue for issue in issues if issue.rule_id == "MISRA-C:17.2"]
+
+    assert recursion_issues == []
+
+
+def test_misra_recursion_check_does_not_treat_else_if_as_function():
+    code = """
+uint8_t process_message(uint8_t len)
+{
+    if (len > 10U) {
+        return 1U;
+    } else if (len < 3U) {
+        return 0U;
+    }
+    return 2U;
+}
+"""
+
+    issues = run_compliance_checks(code, "c")
+    recursion_issues = [issue for issue in issues if issue.rule_id == "MISRA-C:17.2"]
+
+    assert recursion_issues == []
+
+
 def test_autosar_cpp_static_rules():
     code = """
 #define LIMIT 4
@@ -152,6 +193,99 @@ def test_safety_agent_marks_invalid_llm_review_as_blocking_issue():
         review.message == "LLM 审查响应不是合法的 JSON。"
         for review in state.reviews
     )
+
+
+def test_safety_agent_deduplicates_llm_issue_against_static_rules():
+    state = State(
+        user_requirement="Review generated code.",
+        language="c",
+        source_code="void copy(char *dst, const char *src) { strcpy(dst, src); }",
+        status=WorkflowStatus.REVIEWING,
+    )
+    agent = SafetyAgent(use_llm=False)
+    agent._review_with_static_rules(state)
+    response = '{"issues":[{"severity":"ERROR","line":1,"message":"[MISRA-C:21.6] strcpy: 应使用带显式长度检查的有界拷贝"}],"summary":"found"}'
+
+    agent._parse_review_response(response, state)
+
+    matching = [review for review in state.reviews if "MISRA-C:21.6" in review.message]
+    assert len(matching) == 1
+
+
+def test_safety_agent_filters_initialized_variable_false_positive():
+    state = State(
+        user_requirement="Review generated code.",
+        language="c",
+        source_code="""
+int sample(void)
+{
+    uint8_t seed_length = 0U;
+    seed_length = 4U;
+    return seed_length;
+}
+""",
+        status=WorkflowStatus.REVIEWING,
+    )
+    agent = SafetyAgent(use_llm=False)
+    response = '{"issues":[{"severity":"CRITICAL","line":5,"message":"变量 seed_length 可能未初始化。"}],"summary":"found"}'
+
+    agent._parse_review_response(response, state)
+
+    assert state.reviews == []
+
+
+def test_safety_agent_filters_guarded_buffer_false_positive():
+    state = State(
+        user_requirement="Review generated code.",
+        language="c",
+        source_code="""
+uint8_t sample(uint8_t *response, uint8_t *response_len, uint8_t seed_length)
+{
+    if ((response == NULL) || (response_len == NULL)) {
+        return 0U;
+    }
+    if ((*response_len) >= (seed_length + 1U)) {
+        response[0] = 0x01U;
+    }
+    return 1U;
+}
+""",
+        status=WorkflowStatus.REVIEWING,
+    )
+    agent = SafetyAgent(use_llm=False)
+    response = '{"issues":[{"severity":"ERROR","line":7,"message":"response 可能缓冲区越界。"}],"summary":"found"}'
+
+    agent._parse_review_response(response, state)
+
+    assert state.reviews == []
+
+
+def test_safety_agent_filters_guarded_memcpy_false_positive():
+    state = State(
+        user_requirement="Review generated code.",
+        language="c",
+        source_code="""
+uint8_t sample(uint8_t *response, uint8_t *response_len, const uint8_t *seed, uint8_t seed_length)
+{
+    if ((response == NULL) || (response_len == NULL) || (seed == NULL)) {
+        return 0U;
+    }
+    if ((*response_len) >= (seed_length + 1U)) {
+        response[0] = 0x01U;
+        (void)memcpy(response + 1U, seed, seed_length);
+        return 1U;
+    }
+    return 0U;
+}
+""",
+        status=WorkflowStatus.REVIEWING,
+    )
+    agent = SafetyAgent(use_llm=False)
+    response = '{"issues":[{"severity":"ERROR","line":8,"message":"memcpy 调用可能造成缓冲区溢出。"}],"summary":"found"}'
+
+    agent._parse_review_response(response, state)
+
+    assert state.reviews == []
 
 
 def test_safety_agent_marks_disappeared_issue_as_resolved():
@@ -278,11 +412,16 @@ def test_safety_agent_blocks_uds_protocol_findings():
 
 def main():
     test_misra_c_static_rules()
+    test_misra_recursion_check_does_not_false_positive_on_nested_calls()
     test_autosar_cpp_static_rules()
     test_safety_agent_blocks_static_rule_errors()
     test_automotive_safety_and_security_rules()
     test_cpp_automotive_security_rules()
     test_safety_agent_marks_invalid_llm_review_as_blocking_issue()
+    test_safety_agent_deduplicates_llm_issue_against_static_rules()
+    test_safety_agent_filters_initialized_variable_false_positive()
+    test_safety_agent_filters_guarded_buffer_false_positive()
+    test_safety_agent_filters_guarded_memcpy_false_positive()
     test_safety_agent_marks_disappeared_issue_as_resolved()
     test_safety_agent_turns_protocol_findings_into_blocking_reviews()
     test_safety_agent_blocks_ethernet_protocol_findings()

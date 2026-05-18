@@ -6,17 +6,19 @@ from typing import Optional
 
 
 class WorkflowLogger:
-    """将工作流轨迹和生成代码产物写入磁盘。"""
+    """将工作流轨迹和生成代码产物写入项目根目录。"""
 
     def __init__(self, log_dir: str = "log", output_dir: str = "output"):
-        self.log_dir = log_dir
-        self.output_dir = output_dir
+        project_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+
+        self.log_dir = os.path.abspath(os.path.join(project_root, log_dir))
+        self.output_dir = os.path.abspath(os.path.join(project_root, output_dir))
         self.log_file: Optional[str] = None
         self.session_id: Optional[str] = None
         self.language: str = "text"
 
-        os.makedirs(log_dir, exist_ok=True)
-        os.makedirs(output_dir, exist_ok=True)
+        os.makedirs(self.log_dir, exist_ok=True)
+        os.makedirs(self.output_dir, exist_ok=True)
 
     @staticmethod
     def _normalize_text(content: str) -> str:
@@ -65,7 +67,7 @@ class WorkflowLogger:
             return
 
         content = (
-            "### 阶段 0：CAN/LIN 协议专家检查项\n\n"
+            "### 阶段 0：车载协议专家检查项\n\n"
             f"**智能体**: {agent_name}\n\n"
             "**检查项**:\n\n"
         )
