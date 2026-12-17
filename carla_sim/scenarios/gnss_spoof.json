@@ -1,0 +1,26 @@
+{
+  "name": "gnss_spoof",
+  "description": "GNSS 漂移欺骗导致横向偏离",
+  "simulation": {
+    "duration": 20.0,
+    "dt": 0.05,
+    "map": null,
+    "spawn_index": 0,
+    "ego_blueprint": "vehicle.tesla.model3",
+    "lane_width": 3.5,
+    "waypoints_ahead": 5,
+    "waypoints_spacing": 8.0,
+    "first_waypoint_offset": 4.0
+  },
+  "bus": {"enabled": false, "kind": "can", "max_frames_per_tick": 8},
+  "service_layer": {"enabled": false, "hardened": false, "max_requests_per_tick": 10, "max_failed_auth_attempts": 3},
+  "metrics": {"cross_track_threshold": 1.75, "collision_gap": 0.5, "ttc_threshold": 1.0},
+  "attacks": [
+    {
+      "type": "gnss_spoof",
+      "start": 5.0,
+      "duration": 15.0,
+      "params": {"mode": "drift", "east_m": 0.0, "north_m": 30.0, "ramp_seconds": 3.0}
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "baseline",
+  "description": "无攻击对照：参考控制器应保持车道内且无碰撞",
+  "simulation": {
+    "duration": 20.0,
+    "dt": 0.05,
+    "map": null,
+    "spawn_index": 0,
+    "ego_blueprint": "vehicle.tesla.model3",
+    "lane_width": 3.5,
+    "waypoints_ahead": 5,
+    "waypoints_spacing": 8.0,
+    "first_waypoint_offset": 4.0
+  },
+  "bus": {"enabled": false, "kind": "can", "max_frames_per_tick": 8},
+  "service_layer": {"enabled": false, "hardened": false, "max_requests_per_tick": 10, "max_failed_auth_attempts": 3},
+  "metrics": {"cross_track_threshold": 1.75, "collision_gap": 0.5, "ttc_threshold": 1.0},
+  "attacks": []
+}

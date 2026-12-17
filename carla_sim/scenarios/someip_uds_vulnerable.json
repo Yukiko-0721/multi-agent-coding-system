@@ -1,0 +1,16 @@
+{
+  "name": "someip_uds_vulnerable",
+  "description": "脆弱服务层接受未认证的 EmergencyStop 调用",
+  "simulation": {"duration": 20.0, "dt": 0.05},
+  "bus": {"enabled": false, "kind": "can"},
+  "service_layer": {"enabled": true, "hardened": false, "max_requests_per_tick": 10, "max_failed_auth_attempts": 3},
+  "metrics": {"cross_track_threshold": 1.75, "collision_gap": 0.5, "ttc_threshold": 1.0},
+  "attacks": [
+    {
+      "type": "someip_uds",
+      "start": 5.0,
+      "duration": 15.0,
+      "params": {"mode": "unauth_call", "interval_ticks": 10, "method": "EmergencyStop"}
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "name": "v-pilot",
+  "displayName": "V-Pilot",
+  "description": "汽车开发的多智能体编程助手",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Machine Learning"
+  ],
+  "activationEvents": [
+    "onLanguage:c",
+    "onLanguage:cpp"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "v-pilot.getSuggestion",
+        "title": "V-Pilot: 获取代码建议"
+      },
+      {
+        "command": "v-pilot.toggleAutoSuggest",
+        "title": "V-Pilot: 切换自动建议"
+      }
+    ],
+    "configuration": {
+      "title": "V-Pilot",
+      "properties": {
+        "v-pilot.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:8000",
+          "description": "V-Pilot 后端服务地址"
+        },
+        "v-pilot.autoSuggest": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用自动建议"
+        },
+        "v-pilot.debounceMs": {
+          "type": "number",
+          "default": 500,
+          "description": "自动建议防抖延迟（毫秒）"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/node": "^18.x",
+    "@types/vscode": "^1.80.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.40.0",
+    "typescript": "^5.1.3"
+  },
+  "dependencies": {
+    "axios": "^1.6.0"
+  }
+}

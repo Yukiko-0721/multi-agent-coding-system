@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>V-Pilot 控制台</title>
+    <style>
+        :root {
+            --bg: #f3efe6;
+            --panel: #fffaf1;
+            --panel-strong: #fffdf8;
+            --line: #d8cdb8;
+            --text: #1d1a16;
+            --muted: #6d665b;
+            --accent: #1f5f5b;
+            --danger: #a33a2f;
+            --ok: #2f6e52;
+            --shadow: 0 18px 40px rgba(54, 42, 24, 0.12);
+            --radius: 18px;
+            --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+            --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: var(--sans);
+            color: var(--text);
+            background:
+                radial-gradient(circle at top left, rgba(177, 92, 45, 0.12), transparent 32%),
+                radial-gradient(circle at bottom right, rgba(31, 95, 91, 0.14), transparent 28%),
+                linear-gradient(180deg, #f8f4ec 0%, #eee6d7 100%);
+            min-height: 100vh;
+        }
+        .shell { max-width: 1580px; margin: 0 auto; padding: 28px; }
+        .hero { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; margin-bottom: 18px; }
+        .hero-card, .panel {
+            background: var(--panel);
+            border: 1px solid rgba(216, 205, 184, 0.9);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+        .hero-card { padding: 26px 28px; position: relative; overflow: hidden; }
+        .hero-card::after {
+            content: "";
+            position: absolute;
+            right: -28px; top: -36px;
+            width: 180px; height: 180px; border-radius: 999px;
+            background: linear-gradient(135deg, rgba(31, 95, 91, 0.2), rgba(177, 92, 45, 0.1));
+        }
+        .eyebrow {
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
+            color: var(--accent); margin-bottom: 14px;
+        }
+        h1 { margin: 0 0 10px; font-size: 34px; line-height: 1.1; }
+        .hero p { margin: 0; color: var(--muted); line-height: 1.65; }
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 24px; }
+        .stat {
+            background: rgba(255, 253, 248, 0.88);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 14px 16px;
+        }
+        .stat strong { display: block; font-size: 22px; margin-bottom: 4px; }
+        .layout { display: grid; grid-template-columns: 460px 1fr; gap: 18px; }
+        .panel { padding: 18px; }
+        .panel h2 { margin: 0 0 14px; font-size: 18px; }
+        .stack { display: grid; gap: 18px; }
+        .field { display: grid; gap: 8px; margin-bottom: 12px; }
+        .split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        label { font-size: 13px; color: var(--muted); }
+        input, select, textarea, button { font: inherit; }
+        input, select, textarea {
+            width: 100%;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 12px 14px;
+            background: var(--panel-strong);
+            color: var(--text);
+            outline: none;
+        }
+        textarea { min-height: 140px; resize: vertical; }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        button {
+            border: none; border-radius: 999px; padding: 11px 18px; cursor: pointer;
+        }
+        button.primary { background: linear-gradient(135deg, var(--accent), #2d8179); color: white; }
+        button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+        button.warn { background: rgba(177, 92, 45, 0.12); color: #b15c2d; border: 1px solid rgba(177, 92, 45, 0.25); }
+        .status-card {
+            background: linear-gradient(180deg, rgba(255, 250, 241, 0.94), rgba(250, 245, 236, 0.88));
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 14px 16px;
+        }
+        .status-badge {
+            display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
+            border-radius: 999px; background: rgba(31, 95, 91, 0.12); color: var(--accent);
+            font-size: 13px; margin-bottom: 10px;
+        }
+        .status-badge.error { background: rgba(163, 58, 47, 0.12); color: var(--danger); }
+        .status-badge.success { background: rgba(47, 110, 82, 0.12); color: var(--ok); }
+        .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+        .meta-item {
+            background: rgba(255, 255, 255, 0.65);
+            border: 1px solid rgba(216, 205, 184, 0.8);
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+        .meta-item span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+        .tab {
+            background: #efe3d0; color: var(--text); padding: 9px 14px;
+            border-radius: 999px; font-size: 14px; cursor: pointer;
+        }
+        .tab.active { background: var(--accent); color: white; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+        .code-view {
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: #1d1e23;
+            color: #f8f3e8;
+            font-family: var(--mono);
+            font-size: 13px;
+            line-height: 1.6;
+            padding: 18px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            min-height: 340px;
+            max-height: 720px;
+            overflow: auto;
+        }
+        .review-list { display: grid; gap: 10px; }
+        .review-item {
+            border: 1px solid var(--line);
+            background: rgba(255, 253, 248, 0.86);
+            border-radius: 14px;
+            padding: 12px 14px;
+        }
+        .review-item strong { display: block; margin-bottom: 4px; }
+        .inline-message { margin-top: 8px; font-size: 13px; color: var(--muted); }
+        .inline-message.error { color: var(--danger); }
+        .agent-card {
+            border: 1px solid var(--line);
+            background: rgba(255, 253, 248, 0.86);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+        .agent-card h3 { margin: 0 0 10px; font-size: 15px; }
+        .section-title {
+            margin: 14px 0 8px;
+            font-size: 14px;
+            color: var(--muted);
+        }
+        .muted { color: var(--muted); }
+        @media (max-width: 1120px) {
+            .hero, .layout { grid-template-columns: 1fr; }
+            .stats, .meta-grid, .split { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <section class="hero">
+            <div class="hero-card">
+                <div class="eyebrow">V-Pilot 控制台</div>
+                <h1>按智能体切换模型与 API，分来源查看审查结果</h1>
+                <p>你可以为默认配置以及 Coder、Safety、Architect、Protocol Expert 分别设置不同的 API Key、Base URL 和模型名称，并在同一页面中发起任务、查看代码、以及分来源查看协议规则、静态规则和 LLM 审查结果。</p>
+                <div class="stats">
+                    <div class="stat"><strong id="stat-config">未读取</strong><span class="muted">默认配置状态</span></div>
+                    <div class="stat"><strong id="stat-last">未生成</strong><span class="muted">最近任务状态</span></div>
+                    <div class="stat"><strong id="stat-open-issues">0</strong><span class="muted">当前活动问题总数</span></div>
+                    <div class="stat"><strong id="stat-high-confidence">0</strong><span class="muted">高置信阻塞问题数</span></div>
+                </div>
+            </div>
+            <div class="panel">
+                <h2>使用说明</h2>
+                <div class="stack muted">
+                    <div>1. 默认配置作为各智能体的继承源，未单独设置时自动继承。</div>
+                    <div>2. Safety 审查结果现在按“协议规则 / 静态规则 / LLM 审查”分开展示。</div>
+                    <div>3. 当协议规则或静态规则已经发现高置信阻塞项时，LLM 审查只会补充 warning/info，不再新增低可信 error。</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="layout">
+            <div class="stack">
+                <div class="panel">
+                    <h2>模型接入</h2>
+                    <div class="agent-card">
+                        <h3>默认配置</h3>
+                        <div class="field"><label for="defaultApiKey">API Key</label><input id="defaultApiKey" type="password" placeholder="输入默认 API Key"></div>
+                        <div class="field"><label for="defaultBaseUrl">Base URL</label><input id="defaultBaseUrl" type="text" placeholder="https://api.siliconflow.cn/v1"></div>
+                        <div class="field"><label for="defaultModel">模型名称</label><input id="defaultModel" type="text" placeholder="Qwen/Qwen3-Coder-30B-A3B-Instruct"></div>
+                    </div>
+
+                    <div class="agent-card">
+                        <h3>Coder</h3>
+                        <div class="field"><label for="coderApiKey">API Key</label><input id="coderApiKey" type="password" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="coderBaseUrl">Base URL</label><input id="coderBaseUrl" type="text" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="coderModel">模型名称</label><input id="coderModel" type="text" placeholder="留空则继承默认配置"></div>
+                    </div>
+
+                    <div class="agent-card">
+                        <h3>Safety</h3>
+                        <div class="field"><label for="safetyApiKey">API Key</label><input id="safetyApiKey" type="password" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="safetyBaseUrl">Base URL</label><input id="safetyBaseUrl" type="text" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="safetyModel">模型名称</label><input id="safetyModel" type="text" placeholder="留空则继承默认配置"></div>
+                    </div>
+
+                    <div class="agent-card">
+                        <h3>Architect</h3>
+                        <div class="field"><label for="architectApiKey">API Key</label><input id="architectApiKey" type="password" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="architectBaseUrl">Base URL</label><input id="architectBaseUrl" type="text" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="architectModel">模型名称</label><input id="architectModel" type="text" placeholder="留空则继承默认配置"></div>
+                    </div>
+
+                    <div class="agent-card">
+                        <h3>Protocol Expert</h3>
+                        <div class="field"><label for="protocolApiKey">API Key</label><input id="protocolApiKey" type="password" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="protocolBaseUrl">Base URL</label><input id="protocolBaseUrl" type="text" placeholder="留空则继承默认配置"></div>
+                        <div class="field"><label for="protocolModel">模型名称</label><input id="protocolModel" type="text" placeholder="留空则继承默认配置"></div>
+                    </div>
+
+                    <div class="actions">
+                        <button class="primary" id="saveSettingsBtn">保存配置</button>
+                        <button class="ghost" id="refreshSettingsBtn">重新读取</button>
+                    </div>
+                    <div class="inline-message" id="settingsMessage"></div>
+                </div>
+
+                <div class="panel">
+                    <h2>生成任务</h2>
+                    <div class="split">
+                        <div class="field">
+                            <label for="language">语言</label>
+                            <select id="language">
+                                <option value="c">C</option>
+                                <option value="cpp">C++</option>
+                                <option value="python">Python</option>
+                                <option value="python-carla">Python (CARLA)</option>
+                                <option value="java">Java</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="samplePrompt">快速示例</label>
+                            <select id="samplePrompt">
+                                <option value="">手动输入</option>
+                                <option value="写一个符合 MISRA C 的 CAN 消息发送辅助函数。">CAN 消息发送辅助函数</option>
+                                <option value="实现一个 LIN PID 奇偶校验辅助函数。">LIN PID 奇偶校验辅助函数</option>
+                                <option value="实现 UDS 安全访问和诊断会话处理。">UDS 安全访问处理</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="context">上下文说明</label>
+                        <textarea id="context" placeholder="可选：补充项目上下文、已有接口约束、风格要求等"></textarea>
+                    </div>
+                    <div class="field">
+                        <label for="prompt">需求 / 代码输入</label>
+                        <textarea id="prompt" placeholder="例如：写一个符合 MISRA C 的 CAN 消息发送辅助函数。"></textarea>
+                    </div>
+                    <div class="actions">
+                        <button class="primary" id="generateBtn">开始生成</button>
+                        <button class="warn" id="clearResultBtn">清空当前结果</button>
+                    </div>
+                    <div class="inline-message" id="generateMessage"></div>
+                </div>
+            </div>
+
+            <div class="stack">
+                <div class="panel">
+                    <h2>任务状态</h2>
+                    <div class="status-card">
+                        <div class="status-badge" id="statusBadge">等待操作</div>
+                        <div class="muted" id="statusText">还没有开始生成任务。</div>
+                        <div class="meta-grid">
+                            <div class="meta-item"><span>会话 ID</span><strong id="sessionId">-</strong></div>
+                            <div class="meta-item"><span>迭代次数</span><strong id="iterations">-</strong></div>
+                            <div class="meta-item"><span>日志文件</span><strong id="logFile">-</strong></div>
+                            <div class="meta-item"><span>输出文件</span><strong id="outputFile">-</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="tabs">
+                        <div class="tab active" data-main-tab="code">生成代码</div>
+                        <div class="tab" data-main-tab="reviews">审查分层展示</div>
+                        <div class="tab" data-main-tab="protocol">协议检查项</div>
+                    </div>
+
+                    <div class="tab-panel active" id="panel-code">
+                        <div class="code-view" id="codeView">这里会显示生成的代码。</div>
+                    </div>
+
+                    <div class="tab-panel" id="panel-reviews">
+                        <div class="section-title">当前总视图</div>
+                        <div class="review-list" id="reviewList"></div>
+
+                        <div class="section-title">协议规则问题</div>
+                        <div class="review-list" id="protocolReviewList"></div>
+
+                        <div class="section-title">静态规则问题</div>
+                        <div class="review-list" id="staticReviewList"></div>
+
+                        <div class="section-title">LLM 审查问题</div>
+                        <div class="review-list" id="llmReviewList"></div>
+
+                        <div class="section-title">历史问题</div>
+                        <div class="review-list" id="historyList"></div>
+                    </div>
+
+                    <div class="tab-panel" id="panel-protocol">
+                        <div class="review-list" id="protocolList"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const state = {
+            settings: null,
+            lastResult: null,
+        };
+
+        const $ = (id) => document.getElementById(id);
+
+        function setMessage(id, text, isError = false) {
+            const el = $(id);
+            el.textContent = text || '';
+            el.className = isError ? 'inline-message error' : 'inline-message';
+        }
+
+        function switchTabs(attr) {
+            document.querySelectorAll(`[data-${attr}]`).forEach((tab) => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll(`[data-${attr}]`).forEach((node) => node.classList.remove('active'));
+                    tab.classList.add('active');
+                    const value = tab.getAttribute(`data-${attr}`);
+                    document.querySelectorAll('[id^="panel-"]').forEach((panel) => panel.classList.remove('active'));
+                    $(`panel-${value}`).classList.add('active');
+                });
+            });
+        }
+
+        async function request(url, options = {}) {
+            const response = await fetch(url, {
+                headers: { 'Content-Type': 'application/json' },
+                ...options,
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.detail || data.message || `请求失败：${response.status}`);
+            }
+            return response.json();
+        }
+
+        function readAgentSection(prefix) {
+            return {
+                api_key: $(`${prefix}ApiKey`).value.trim(),
+                base_url: $(`${prefix}BaseUrl`).value.trim(),
+                model: $(`${prefix}Model`).value.trim(),
+            };
+        }
+
+        function writeAgentSection(prefix, data) {
+            $(`${prefix}ApiKey`).value = "";
+            $(`${prefix}BaseUrl`).value = data?.base_url || "";
+            $(`${prefix}Model`).value = data?.model || "";
+        }
+
+        async function loadSettings() {
+            const data = await request('/api/settings');
+            state.settings = data;
+
+            writeAgentSection("default", data.default);
+            writeAgentSection("coder", data.agents?.coder);
+            writeAgentSection("safety", data.agents?.safety);
+            writeAgentSection("architect", data.agents?.architect);
+            writeAgentSection("protocol", data.agents?.protocol_expert);
+
+            $('stat-config').textContent = data.default?.api_key_set ? '已配置' : '未配置';
+            setMessage(
+                'settingsMessage',
+                data.default?.api_key_set
+                    ? `默认密钥：${data.default.api_key_masked || '已设置'}`
+                    : '默认模型配置尚未完成。'
+            );
+        }
+
+        async function saveSettingsAction() {
+            const payload = {
+                default: readAgentSection("default"),
+                agents: {
+                    coder: readAgentSection("coder"),
+                    safety: readAgentSection("safety"),
+                    architect: readAgentSection("architect"),
+                    protocol_expert: readAgentSection("protocol"),
+                },
+            };
+
+            const data = await request('/api/settings', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            });
+            state.settings = data;
+            $('stat-config').textContent = data.default?.api_key_set ? '已配置' : '未配置';
+            setMessage('settingsMessage', '默认与各智能体配置已保存。');
+        }
+
+        function renderStatus(result) {
+            const status = result?.status || 'idle';
+            const badge = $('statusBadge');
+            if (status === 'finished') {
+                badge.className = 'status-badge success';
+                badge.textContent = '当前状态：生成完成';
+            } else if (status === 'failed' || status === 'error') {
+                badge.className = 'status-badge error';
+                badge.textContent = `当前状态：${status}`;
+            } else {
+                badge.className = 'status-badge';
+                badge.textContent = status === 'idle' ? '等待操作' : `当前状态：${status}`;
+            }
+
+            $('statusText').textContent = result ? '生成任务已完成。' : '还没有开始生成任务。';
+            $('sessionId').textContent = result?.session_id || '-';
+            $('iterations').textContent = result?.iterations ?? '-';
+            $('logFile').textContent = result?.log_file || '-';
+            $('outputFile').textContent = result?.output_file || '-';
+            $('stat-last').textContent = result?.status || '未生成';
+            $('stat-open-issues').textContent = String((result?.reviews || []).length);
+            const highConfidence = (result?.protocol_reviews || []).length + (result?.static_reviews || []).length;
+            $('stat-high-confidence').textContent = String(highConfidence);
+        }
+
+        function renderReviewGroup(targetId, title, items) {
+            $(targetId).innerHTML = items.length
+                ? `<div class="review-item"><strong>${title}</strong></div>` +
+                  items.map((review) => `<div class="review-item"><strong>[${review.severity}] ${review.agent}</strong><div>${review.message}</div></div>`).join('')
+                : `<div class="review-item"><strong>${title}：无</strong></div>`;
+        }
+
+        function renderResult(result) {
+            state.lastResult = result;
+            renderStatus(result);
+            $('codeView').textContent = result?.code || '这里会显示生成的代码。';
+
+            const reviews = result?.reviews || [];
+            $('reviewList').innerHTML = reviews.length
+                ? reviews.map((review) => `<div class="review-item"><strong>[${review.severity}] ${review.agent}</strong><div>${review.message}</div><small>来源：${review.source_type || 'general'}</small></div>`).join('')
+                : '<div class="review-item"><strong>当前无阻塞审查意见</strong></div>';
+
+            renderReviewGroup('protocolReviewList', '协议规则问题', result?.protocol_reviews || []);
+            renderReviewGroup('staticReviewList', '静态规则问题', result?.static_reviews || []);
+            renderReviewGroup('llmReviewList', 'LLM 审查问题', result?.llm_reviews || []);
+
+            const history = result?.review_history || [];
+            $('historyList').innerHTML = history.length
+                ? history.map((review) => `<div class="review-item"><strong>历史问题 · ${review.agent}</strong><div>${review.message}</div><small>来源：${review.source_type || 'general'}</small></div>`).join('')
+                : '<div class="review-item"><strong>暂无历史问题</strong></div>';
+
+            const protocolFindings = result?.protocol_findings || [];
+            $('protocolList').innerHTML = protocolFindings.length
+                ? protocolFindings.map((finding) => `<div class="review-item"><strong>[${finding.severity}] ${finding.protocol} / ${finding.check_id}</strong><div>${finding.message}</div></div>`).join('')
+                : '<div class="review-item"><strong>暂无协议检查项</strong></div>';
+        }
+
+        async function generate() {
+            const payload = {
+                code: $('prompt').value.trim(),
+                language: $('language').value,
+                context: $('context').value.trim(),
+                default_api_key: $('defaultApiKey').value.trim(),
+                default_base_url: $('defaultBaseUrl').value.trim(),
+                default_model: $('defaultModel').value.trim(),
+                agents: {
+                    coder: readAgentSection("coder"),
+                    safety: readAgentSection("safety"),
+                    architect: readAgentSection("architect"),
+                    protocol_expert: readAgentSection("protocol"),
+                },
+            };
+
+            if (!payload.code) {
+                setMessage('generateMessage', '请先填写需求或代码输入。', true);
+                return;
+            }
+
+            setMessage('generateMessage', '正在生成，请稍候...');
+            const result = await request('/api/generate', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            });
+            renderResult(result);
+            setMessage('generateMessage', '生成完成，结果已刷新。');
+        }
+
+        function clearCurrentResult() {
+            state.lastResult = null;
+            $('codeView').textContent = '这里会显示生成的代码。';
+            $('reviewList').innerHTML = '';
+            $('protocolReviewList').innerHTML = '';
+            $('staticReviewList').innerHTML = '';
+            $('llmReviewList').innerHTML = '';
+            $('historyList').innerHTML = '';
+            $('protocolList').innerHTML = '';
+            renderStatus(null);
+            setMessage('generateMessage', '当前结果已清空。');
+        }
+
+        async function init() {
+            switchTabs('main-tab');
+
+            $('samplePrompt').addEventListener('change', (event) => {
+                const value = event.target.value;
+                if (value) {
+                    $('prompt').value = value;
+                }
+            });
+
+            $('saveSettingsBtn').addEventListener('click', async () => {
+                try {
+                    await saveSettingsAction();
+                } catch (error) {
+                    setMessage('settingsMessage', error.message, true);
+                }
+            });
+
+            $('refreshSettingsBtn').addEventListener('click', async () => {
+                try {
+                    await loadSettings();
+                } catch (error) {
+                    setMessage('settingsMessage', error.message, true);
+                }
+            });
+
+            $('generateBtn').addEventListener('click', async () => {
+                try {
+                    await generate();
+                } catch (error) {
+                    setMessage('generateMessage', error.message, true);
+                    renderStatus({ status: 'error' });
+                }
+            });
+
+            $('clearResultBtn').addEventListener('click', clearCurrentResult);
+
+            await loadSettings();
+            renderStatus(null);
+        }
+
+        init();
+    </script>
+</body>
+</html>

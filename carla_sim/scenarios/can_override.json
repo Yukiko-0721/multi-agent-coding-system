@@ -1,0 +1,16 @@
+{
+  "name": "can_override",
+  "description": "CAN 帧覆盖控制器转向与油门",
+  "simulation": {"duration": 20.0, "dt": 0.05},
+  "bus": {"enabled": true, "kind": "can", "max_frames_per_tick": 8},
+  "service_layer": {"enabled": false, "hardened": false},
+  "metrics": {"cross_track_threshold": 1.75, "collision_gap": 0.5, "ttc_threshold": 1.0},
+  "attacks": [
+    {
+      "type": "can_inject",
+      "start": 5.0,
+      "duration": 15.0,
+      "params": {"bus": "can", "mode": "override", "steer": -0.8, "throttle": 0.6, "brake": 0.0}
+    }
+  ]
+}
