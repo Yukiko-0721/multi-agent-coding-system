@@ -57,6 +57,7 @@
 ### 本次范围
 - 修正 SafetyAgent / 规则逻辑中的明显误报，提升工作日志可信度。
 - 继续收敛 SafetyAgent 中“未初始化变量”“缓冲区越界”类 LLM 误报。
+- 将协议规则、静态规则、LLM 审查三种来源彻底分离，分别记录、分别展示、分别控制优先级。
 
 ### 变更内容
 - 定位到 `MISRA-C:17.2` 递归检测规则存在明显误报。
@@ -68,9 +69,90 @@
   - 已显式初始化的变量，不再被 LLM 误报为“可能未初始化”
   - 已存在 `response / response_len` 空指针与长度保护时，不再被 LLM 粗粒度误报为缓冲区越界
 - 新增针对上述两类误报的测试用例，防止后续回归。
+- 在 `State` 中新增 `protocol_reviews / static_reviews / llm_reviews` 三类分离容器，同时保留 `reviews` 作为当前总视图。
+- 在 `SafetyAgent` 中按来源分别写入协议规则问题、静态规则问题和 LLM 审查问题。
+- 当协议规则或静态规则中已存在高置信阻塞项时，LLM 审查仅允许补充 `WARNING/INFO`，不再新增低可信 `ERROR/CRITICAL`。
+- 更新 `logger / API`，支持按来源分别展示三类审查意见，避免将不同可信度的问题混在一起。
 
 ### 验证结果
 - 已运行 `pytest -q`
 - 结果：`36 passed, 3 skipped`
 - 再次运行 `pytest -q`
 - 结果：`38 passed, 3 skipped`
+
+## 2026-06-09
+
+### 本次范围
+- 修复协议专家模块高危问题：LLM 返回的 `structured_findings` 之前只写入 context，**没有进入 `state.protocol_findings`**，导致提示词投入物无法触发 Safety 协议阻塞判定。
+- 收紧协议识别判定：把关键词拆成 strong / weak / negative 三层，避免 "service id"、"eventgroup" 等弱判别词单独误命中 SOME/IP。
+- 协议判定复用 `rules.compliance.strip_comments_and_strings`，避免注释/字符串中的关键字让协议检查误判已实现。
+- 提示词 severity 契约与状态机对齐（允许 `critical`），并补同义词/变体词（`sub_function` / `subfunction` / `sub-function`、`seed` / `challenge`、`fail_count` / `lockout` / `is_locked` 等）。
+- 清理 `CanLinProtocolExpertAgent` 旧别名，统一使用 `VehicleProtocolExpertAgent`。
+- 补充 9 个回归测试覆盖上述修复。
+
+### 变更内容
+- `server/agents/protocol_expert.py`：
+  - `ProtocolProfile` 数据类增加 `strong_keywords` / `weak_keywords` / `negative_keywords` 字段。
+  - `detect_protocols` 改用强判别词 + 负向词两层判定；新增 `_keyword_in` 支持连字符/下划线/空格的变体匹配。
+  - `_parse_llm_guidance_response` 改返回 `(context_block, findings)` 元组，把 `structured_findings` 解析为 `ProtocolFinding` 列表返回。
+  - `_generate_guidance_with_llm` 接收返回的 findings 列表，调用 `state.add_protocol_finding`。
+  - 新增 `_coerce_severity` 工具方法，映射 `critical/error/warning/info` 到 `ReviewSeverity`。
+  - 删除 `CanLinProtocolExpertAgent` 别名。
+- `server/agents/safety.py`：
+  - 新增 `_protocol_check_satisfied` 私有方法，集中协议判定逻辑。
+  - 协议判定前先调用 `strip_comments_and_strings` 去掉注释和字符串，避免关键字误判。
+  - 补同义词与变体词（`sub_function` / `subfunction` / `sub-function`、`seed` / `challenge`、`key` / `response`、`fail_count` / `lockout` / `is_locked` 等）。
+  - 修复 `SOMEIP-LENGTH-BOUNDS` 过度宽容（要求 `message_length` / `header_length` / `someip` 至少一项）。
+- `server/llm/prompts.py`：
+  - `PROTOCOL_EXPERT_SYSTEM_PROMPT` 中 severity 取值扩为 `critical | error | warning | info`，与 `ReviewSeverity` 对齐。
+- `server/rules/compliance.py`：
+  - 暴露公共别名 `strip_comments_and_strings`，供 `safety.py` 复用。
+- `server/rules/__init__.py`：导出新别名。
+- `server/agents/__init__.py` 与 `server/core/orchestrator.py`：使用正式名字 `VehicleProtocolExpertAgent`。
+- `tests/test_protocol_expert.py`：增加 8 个回归测试（误命中抑制、负向词、变体词、弱判别词、LLM finding 注入、严重度映射、check_id 去重、非法 JSON 回退、注释剥离）。
+- `tests/test_rules.py`：保留原有 20 个测试，全部通过。
+
+### 验证结果
+- 在 `conda env v-pilot` (Python 3.14.4) 下：
+  - `pytest tests/test_protocol_expert.py tests/test_rules.py -v` → `37 passed`
+  - `pytest tests/ -q --ignore=tests/test_api.py` → `50 passed, 2 skipped`
+  - `pytest tests/ -q` → `53 passed, 2 skipped, 1 failed`（唯一失败 `test_api.py::test_generate_endpoint_accepts_agent_specific_configs` 与本次修复无关，预先就因 LLM key 缺失导致 500）
+
+## 2026-12-17
+
+### 本次范围
+- 将 V-Pilot 适配到 Python 3.13：新建 conda 环境 `v-pilot`（Python 3.13.18），更新依赖版本并完成验证；原 Python 3.14.4 环境重命名为 `v-pilot-py314` 保留备查。
+
+### 变更内容
+- `server/requirements.txt` 更新为支持 Python 3.13 的版本组合：
+  - `fastapi==0.128.0`、`uvicorn==0.40.0`、`pydantic==2.13.4`、`python-multipart==0.0.22`、`httpx==0.28.1`、`openai==2.30.0`（原为 fastapi 0.104.1 / uvicorn 0.24.0 / pydantic 2.5.0 / python-multipart 0.0.6 / httpx 0.24.1 / openai>=1.0.0）。
+- 新增 `server/requirements-dev.txt`：`-r requirements.txt` + `pytest==9.0.3`。
+- `README.md`：Python 版本徽章与“环境要求”更新为 Python 3.13（说明 conda 环境 `v-pilot` 与依赖/测试依赖文件）。
+- `LEARNING_GUIDE.md`：Step 0 激活命令由 `conda activate python12` 改为 `conda activate v-pilot`。
+- 项目代码未发现 Python 3.13 移除模块（PEP 594 等）或语法不兼容，业务代码未改动。
+
+### 验证结果
+- 在 `conda env v-pilot` (Python 3.13.18) 下：
+  - `python -m compileall -q server tests scripts demo.py` → 退出码 0
+  - `cd server && python -c "import app"` → 成功，`/health`、`/api/generate`、`/api/settings` 路由正常注册
+  - `pytest -q` → `53 passed, 2 skipped, 1 failed`（唯一失败 `test_api.py::test_generate_endpoint_accepts_agent_specific_configs` 与 Python 3.13 无关：3.14 基线同样失败，测试用假 key 请求 `https://coder.example.com/v1` 报 Connection error 返回 500）
+  - `uvicorn app:app --host 127.0.0.1 --port 8123` 实启动后：`GET /health` 200、`GET /api/settings` 200、`GET /ui` 200（uvicorn 访问日志）
+
+## 2026-12-17（CARLA 攻击模拟脚手架）
+
+### 本次范围
+- 新增独立仿真包 `carla_sim/`：控制器脚本契约、Mock / CARLA 1.0 双后端、虚拟 CAN/LIN 总线、虚拟 SOME/IP+UDS 服务层、四类攻击插件、统一指标与运行产物（`runs/<run_id>/summary.json`、`samples.jsonl`）。
+- V-Pilot 增加 `python-carla` 语言：提示词规则与别名、Coder 代码块围栏、AST 静态契约检查 `CARLA-CONTRACT-001`~`007`、日志扩展名映射、UI 语言选项。
+- 新增 HTTP 接口 `GET /api/carla/scenarios`、`POST /api/carla/run`；新增 `carla_sim/requirements.txt`（`carla==1.0`，仅真实后端需要）。
+
+### 变更内容
+- 新增 `carla_sim/` 包及其 `scenarios/`（7 个场景 JSON）、`examples/reference_controller.py`、`README.md`。
+- 新增 `server/rules/carla_contract.py`，并在 `server/rules/compliance.py` 中路由 `python-carla` / `carla` / `carla-python`。
+- 修改 `server/llm/prompts.py`、`server/agents/coder.py`、`server/core/logger.py`、`server/ui/index.html`、`server/app.py`、`.gitignore`。
+- 新增测试 `tests/test_carla_contract.py`（13 项）、`tests/test_carla_sim.py`（66 项）、`tests/test_carla_api.py`（9 项），共 88 项新增用例。
+
+### 验证结果
+- 在 `conda env v-pilot` (Python 3.13.18) 下：
+  - `python -m compileall -q server tests carla_sim` → 退出码 0
+  - `pytest -q` → `141 passed, 2 skipped, 1 failed`（唯一失败 `tests/test_api.py::test_generate_endpoint_accepts_agent_specific_configs` 为预先存在；88 项新增测试全部通过）
+  - 真实 CARLA 1.0 后端未验证：本机无 CARLA 服务端；Mock 结果 `backend="mock"`，不作为真实 CARLA 运行证据

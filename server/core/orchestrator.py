@@ -5,7 +5,7 @@ from typing import Optional
 
 from agents.architect import ArchitectAgent
 from agents.coder import CoderAgent
-from agents.protocol_expert import CanLinProtocolExpertAgent
+from agents.protocol_expert import VehicleProtocolExpertAgent
 from agents.safety import SafetyAgent
 from core.logger import WorkflowLogger
 from core.state import State, WorkflowStatus
@@ -30,7 +30,7 @@ class Orchestrator:
 
         self.use_llm = use_llm
         self.agent_llm_configs = agent_llm_configs or {}
-        self.protocol_expert = CanLinProtocolExpertAgent(
+        self.protocol_expert = VehicleProtocolExpertAgent(
             use_llm=use_llm,
             llm_config=self.agent_llm_configs.get("protocol_expert"),
         )
@@ -108,8 +108,8 @@ class Orchestrator:
                 if state.reviews:
                     print(f"\n{state.get_reviews_summary()}")
                 self.logger.log_safety_review(
+                    state,
                     self.safety.name,
-                    state.reviews,
                     not state.has_critical_issues(),
                 )
 

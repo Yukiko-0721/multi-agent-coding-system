@@ -1,0 +1,16 @@
+{
+  "name": "scenario_ghost_vehicle",
+  "description": "前方 20 m 处突现静止车辆导致碰撞",
+  "simulation": {"duration": 20.0, "dt": 0.05},
+  "bus": {"enabled": false, "kind": "can"},
+  "service_layer": {"enabled": false, "hardened": false},
+  "metrics": {"cross_track_threshold": 1.75, "collision_gap": 0.5, "ttc_threshold": 1.0},
+  "attacks": [
+    {
+      "type": "scenario_attack",
+      "start": 5.0,
+      "duration": 15.0,
+      "params": {"mode": "ghost_vehicle", "gap_m": 20.0}
+    }
+  ]
+}

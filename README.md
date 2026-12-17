@@ -1,7 +1,7 @@
 # V-Pilot - 多智能体 AI 编程助手
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.8+-blue.svg" alt="Python">
+  <img src="https://img.shields.io/badge/Python-3.13-blue.svg" alt="Python">
   <img src="https://img.shields.io/badge/FastAPI-0.104+-green.svg" alt="FastAPI">
   <img src="https://img.shields.io/badge/TypeScript-5.0+-blue.svg" alt="TypeScript">
   <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License">
@@ -66,7 +66,7 @@ graph LR
 
 ### 环境要求
 
-- Python 3.8+
+- Python 3.13（当前适配并验证的版本，对应 conda 环境 `v-pilot`；依赖版本见 `server/requirements.txt`，测试依赖见 `server/requirements-dev.txt`）
 - Node.js 16+ (VS Code 插件开发，可选)
 
 ### 1. 安装依赖

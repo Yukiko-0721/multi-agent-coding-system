@@ -75,6 +75,38 @@ LANGUAGE_RULES = {
 - 不要报告没有证据的推测性问题。
 """,
     },
+    "python-carla": {
+        "name": "Python (CARLA 控制器)",
+        "standard": "CARLA 控制器脚本契约（carla_sim） / PEP 8",
+        "rules": """
+- 必须定义顶层函数 create_controller(config)，参数为一个 dict；返回对象必须提供 step(obs) 方法，返回 dict。
+- obs 字段：time, dt, ego_speed, gnss{lat,lon,alt}, origin{lat,lon}, waypoints[[x_east,y_north], ...], lead_vehicle（null 或 {distance, speed}）。
+- cmd 字段：throttle（0–1）、steer（-1–1，正=右）、brake（0–1）必填；handbrake 可选；返回 dict，不得返回 NaN / inf。
+- 车辆自身位置只能由 obs["gnss"] 与 obs["origin"] 按固定公式换算：
+  x_east = (lon - lon0) * 111320 * cos(radians(lat0))
+  y_north = (lat - lat0) * 110540
+  lon = lon0 + x_east / (111320 * cos(radians(lat0)))
+  lat = lat0 + y_north / 110540
+- waypoints 是相对 origin 的局部东/北坐标（米）。
+- 禁止 import carla（由 carla_sim 负责连接）；禁止 time.sleep、eval、exec、网络与文件 IO；不得修改传入的 obs。
+- 文件末尾必须附标准 __main__ 入口：
+  if __name__ == "__main__":
+      from carla_sim.runner import main
+      raise SystemExit(main(controller_factory=create_controller))
+- 对 gnss / lead_vehicle 等外部输入做合理性检查（例如路径点与定位明显不一致时降级为按路径点相对位置行驶），体现 ISO/SAE 21434 的防御性要求。
+""",
+        "code_style": """
+- 函数与变量使用 snake_case。
+- 使用类型标注。
+- 对外行为与关键参数使用清晰的 docstring。
+- 保持纯函数 / 确定性逻辑，不依赖全局可变状态。
+""",
+        "safety_notes": """
+- 重点检查控制器契约合规：入口函数 create_controller、返回字段 throttle/steer/brake 与取值范围、单位（m/s、m、km/h）。
+- 重点检查对外部传感器数据（gnss、lead_vehicle、waypoints）的信任边界与合理性校验。
+- 不要把纯风格问题当作安全问题。
+""",
+    },
 }
 
 DEFAULT_LANGUAGE_RULES = {
@@ -96,7 +128,10 @@ DEFAULT_LANGUAGE_RULES = {
 
 
 def get_language_rules(language: str) -> dict:
-    return LANGUAGE_RULES.get(language.lower(), DEFAULT_LANGUAGE_RULES)
+    normalized = (language or "").lower()
+    if normalized in {"carla", "carla-python", "python-carla"}:
+        normalized = "python-carla"
+    return LANGUAGE_RULES.get(normalized, DEFAULT_LANGUAGE_RULES)
 
 
 SPRINT3_RULE_LIBRARY_SUMMARY = """
@@ -141,7 +176,7 @@ PROTOCOL_EXPERT_SYSTEM_PROMPT = """你是一名车载通信协议专家，专注
   "structured_findings": [
     {
       "check_id": "XXX",
-      "severity": "error|warning|info",
+      "severity": "critical|error|warning|info",
       "category": "分类名称",
       "message": "检查项描述",
       "recommendation": "修改建议"
@@ -154,7 +189,10 @@ PROTOCOL_EXPERT_SYSTEM_PROMPT = """你是一名车载通信协议专家，专注
 - structured_findings 必须是对象数组。
 - structured_findings 中每个对象必须包含：
   check_id、severity、category、message、recommendation
-- severity 只能取：error、warning、info
+- severity 取值：critical（最高，违反会导致不可恢复的安全/安全关键错误）、
+  error（阻塞级问题，必须修复后才能通过）、warning（应修复但非阻塞）、
+  info（建议性提示）。如果不确定，保守地使用 error。
+- check_id 必须使用 SNAKE_UPPER 命名，且在同一协议内保持唯一。
 """
 
 PROTOCOL_EXPERT_CONTEXT_TEMPLATE = """请根据以下需求识别协议场景，并生成协议专家建议。

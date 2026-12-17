@@ -2,12 +2,12 @@
 
 from agents.architect import ArchitectAgent
 from agents.coder import CoderAgent
-from agents.protocol_expert import CanLinProtocolExpertAgent
+from agents.protocol_expert import VehicleProtocolExpertAgent
 from agents.safety import SafetyAgent
 
 __all__ = [
     "ArchitectAgent",
-    "CanLinProtocolExpertAgent",
     "CoderAgent",
     "SafetyAgent",
+    "VehicleProtocolExpertAgent",
 ]

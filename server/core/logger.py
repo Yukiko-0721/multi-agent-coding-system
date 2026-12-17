@@ -82,7 +82,10 @@ class WorkflowLogger:
         content += "\n"
         self._write(content)
 
-    def log_safety_review(self, agent_name: str, issues: list, passed: bool) -> None:
+    def log_safety_review(self, state, agent_name: str, passed: bool) -> None:
+        """按来源分组记录 Safety 审查结果。"""
+
+        issues = state.reviews
         result = "通过" if passed else f"未通过（{len(issues)} 条问题）"
         content = (
             "### 阶段 2：安全审查\n\n"
@@ -90,9 +93,18 @@ class WorkflowLogger:
             f"**结果**: {result}\n\n"
         )
 
-        if issues:
-            content += "**问题列表**:\n\n"
-            for index, issue in enumerate(issues, 1):
+        groups = [
+            ("协议规则问题", state.protocol_reviews),
+            ("静态规则问题", state.static_reviews),
+            ("LLM 审查问题", state.llm_reviews),
+        ]
+
+        for title, group in groups:
+            content += f"**{title}**:\n\n"
+            if not group:
+                content += "无\n\n"
+                continue
+            for index, issue in enumerate(group, 1):
                 severity = getattr(getattr(issue, "severity", None), "value", "info")
                 message = getattr(issue, "message", str(issue))
                 line = getattr(issue, "line_number", None)
@@ -144,6 +156,8 @@ class WorkflowLogger:
             "cpp": (".cpp", "//"),
             "c++": (".cpp", "//"),
             "python": (".py", "#"),
+            "python-carla": (".py", "#"),
+            "carla": (".py", "#"),
             "java": (".java", "//"),
             "javascript": (".js", "//"),
             "typescript": (".ts", "//"),

@@ -210,6 +210,8 @@ def test_safety_agent_deduplicates_llm_issue_against_static_rules():
 
     matching = [review for review in state.reviews if "MISRA-C:21.6" in review.message]
     assert len(matching) == 1
+    assert len(state.static_reviews) == 1
+    assert len(state.llm_reviews) == 0
 
 
 def test_safety_agent_filters_initialized_variable_false_positive():
@@ -336,6 +338,7 @@ def test_safety_agent_turns_protocol_findings_into_blocking_reviews():
 
     assert state.status == WorkflowStatus.FIXING
     assert any("[CAN-DLC-BOUNDS] Protocol check failed." == review.message for review in state.reviews)
+    assert len(state.protocol_reviews) == 1
 
 
 def test_safety_agent_blocks_ethernet_protocol_findings():
@@ -410,6 +413,69 @@ def test_safety_agent_blocks_uds_protocol_findings():
     assert any("UDS-SECURITY-ACCESS" in review.message for review in state.reviews)
 
 
+def test_safety_agent_separates_review_sources():
+    state = State(
+        user_requirement="Review mixed findings.",
+        language="c",
+        source_code="void copy(char *dst, const char *src) { strcpy(dst, src); }",
+        status=WorkflowStatus.REVIEWING,
+    )
+    state.add_protocol_finding(
+        ProtocolFinding(
+            protocol="CAN",
+            check_id="CAN-DLC-BOUNDS",
+            category="payload bounds",
+            severity=ReviewSeverity.ERROR,
+            message="Protocol check failed.",
+            recommendation="Validate payload length.",
+        )
+    )
+
+    agent = SafetyAgent(use_llm=False)
+    agent._review_protocol_findings(state)
+    agent._review_with_static_rules(state)
+    agent._parse_review_response(
+        '{"issues":[{"severity":"WARNING","line":1,"message":"额外的低置信提示。"}],"summary":"found"}',
+        state,
+        only_non_blocking=True,
+    )
+
+    assert len(state.protocol_reviews) == 1
+    assert len(state.static_reviews) >= 1
+    assert len(state.llm_reviews) == 1
+    assert len(state.reviews) == len(state.protocol_reviews) + len(state.static_reviews) + len(state.llm_reviews)
+
+
+def test_safety_agent_suppresses_blocking_llm_findings_when_high_confidence_issues_exist():
+    state = State(
+        user_requirement="Review generated code.",
+        language="c",
+        source_code="void copy(char *dst, const char *src) { strcpy(dst, src); }",
+        status=WorkflowStatus.REVIEWING,
+    )
+    state.add_protocol_finding(
+        ProtocolFinding(
+            protocol="UDS",
+            check_id="UDS-SECURITY-ACCESS",
+            category="security access",
+            severity=ReviewSeverity.ERROR,
+            message="UDS SecurityAccess 应包含种子/密钥校验、失败计数和锁定机制。",
+            recommendation="增加 seed/key 校验和锁定处理。",
+        )
+    )
+    agent = SafetyAgent(use_llm=False)
+    agent._review_protocol_findings(state)
+
+    agent._parse_review_response(
+        '{"issues":[{"severity":"ERROR","line":10,"message":"低可信阻塞问题。"},{"severity":"WARNING","line":12,"message":"低可信提示。"}],"summary":"found"}',
+        state,
+        only_non_blocking=True,
+    )
+
+    assert all(review.message != "低可信阻塞问题。" for review in state.llm_reviews)
+    assert any(review.message == "低可信提示。" for review in state.llm_reviews)
+
+
 def main():
     test_misra_c_static_rules()
     test_misra_recursion_check_does_not_false_positive_on_nested_calls()
@@ -427,6 +493,8 @@ def main():
     test_safety_agent_blocks_ethernet_protocol_findings()
     test_safety_agent_blocks_someip_protocol_findings()
     test_safety_agent_blocks_uds_protocol_findings()
+    test_safety_agent_separates_review_sources()
+    test_safety_agent_suppresses_blocking_llm_findings_when_high_confidence_issues_exist()
     print("Sprint 3 rule tests passed.")
 
 

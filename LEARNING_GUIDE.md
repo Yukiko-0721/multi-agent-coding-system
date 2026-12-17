@@ -30,7 +30,7 @@
 在 PowerShell 中：
 
 ```powershell
-conda activate python12
+conda activate v-pilot
 cd C:\Users\lihua\Desktop\1
 ```
 

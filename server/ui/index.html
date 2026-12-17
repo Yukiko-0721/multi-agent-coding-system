@@ -13,7 +13,6 @@
             --text: #1d1a16;
             --muted: #6d665b;
             --accent: #1f5f5b;
-            --accent-2: #b15c2d;
             --danger: #a33a2f;
             --ok: #2f6e52;
             --shadow: 0 18px 40px rgba(54, 42, 24, 0.12);
@@ -87,9 +86,8 @@
             border: none; border-radius: 999px; padding: 11px 18px; cursor: pointer;
         }
         button.primary { background: linear-gradient(135deg, var(--accent), #2d8179); color: white; }
-        button.secondary { background: #e9decd; color: var(--text); }
         button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
-        button.warn { background: rgba(177, 92, 45, 0.12); color: var(--accent-2); border: 1px solid rgba(177, 92, 45, 0.25); }
+        button.warn { background: rgba(177, 92, 45, 0.12); color: #b15c2d; border: 1px solid rgba(177, 92, 45, 0.25); }
         .status-card {
             background: linear-gradient(180deg, rgba(255, 250, 241, 0.94), rgba(250, 245, 236, 0.88));
             border: 1px solid var(--line);
@@ -152,6 +150,11 @@
             margin-bottom: 12px;
         }
         .agent-card h3 { margin: 0 0 10px; font-size: 15px; }
+        .section-title {
+            margin: 14px 0 8px;
+            font-size: 14px;
+            color: var(--muted);
+        }
         .muted { color: var(--muted); }
         @media (max-width: 1120px) {
             .hero, .layout { grid-template-columns: 1fr; }
@@ -164,21 +167,21 @@
         <section class="hero">
             <div class="hero-card">
                 <div class="eyebrow">V-Pilot 控制台</div>
-                <h1>按智能体切换不同模型与 API，统一查看生成和审查结果</h1>
-                <p>你可以为默认配置以及 Coder、Safety、Architect、Protocol Expert 分别设置不同的 API Key、Base URL 和模型名称，并在同一页面中发起任务、查看代码、审查意见与协议检查项。</p>
+                <h1>按智能体切换模型与 API，分来源查看审查结果</h1>
+                <p>你可以为默认配置以及 Coder、Safety、Architect、Protocol Expert 分别设置不同的 API Key、Base URL 和模型名称，并在同一页面中发起任务、查看代码、以及分来源查看协议规则、静态规则和 LLM 审查结果。</p>
                 <div class="stats">
                     <div class="stat"><strong id="stat-config">未读取</strong><span class="muted">默认配置状态</span></div>
-                    <div class="stat"><strong id="stat-artifacts">-</strong><span class="muted">本地产物文件数</span></div>
                     <div class="stat"><strong id="stat-last">未生成</strong><span class="muted">最近任务状态</span></div>
-                    <div class="stat"><strong id="stat-open-issues">0</strong><span class="muted">当前活动问题数</span></div>
+                    <div class="stat"><strong id="stat-open-issues">0</strong><span class="muted">当前活动问题总数</span></div>
+                    <div class="stat"><strong id="stat-high-confidence">0</strong><span class="muted">高置信阻塞问题数</span></div>
                 </div>
             </div>
             <div class="panel">
                 <h2>使用说明</h2>
                 <div class="stack muted">
-                    <div>1. 先配置默认模型；如果某个智能体需要独立模型，再单独覆盖该智能体配置。</div>
-                    <div>2. 未填写的智能体会自动继承默认配置。</div>
-                    <div>3. 所有配置只保存到本机用户目录，不会写入仓库。</div>
+                    <div>1. 默认配置作为各智能体的继承源，未单独设置时自动继承。</div>
+                    <div>2. Safety 审查结果现在按“协议规则 / 静态规则 / LLM 审查”分开展示。</div>
+                    <div>3. 当协议规则或静态规则已经发现高置信阻塞项时，LLM 审查只会补充 warning/info，不再新增低可信 error。</div>
                 </div>
             </div>
         </section>
@@ -190,8 +193,8 @@
                     <div class="agent-card">
                         <h3>默认配置</h3>
                         <div class="field"><label for="defaultApiKey">API Key</label><input id="defaultApiKey" type="password" placeholder="输入默认 API Key"></div>
-                        <div class="field"><label for="defaultBaseUrl">Base URL</label><input id="defaultBaseUrl" type="text" placeholder="https://api.openai.com/v1"></div>
-                        <div class="field"><label for="defaultModel">模型名称</label><input id="defaultModel" type="text" placeholder="gpt-4"></div>
+                        <div class="field"><label for="defaultBaseUrl">Base URL</label><input id="defaultBaseUrl" type="text" placeholder="https://api.siliconflow.cn/v1"></div>
+                        <div class="field"><label for="defaultModel">模型名称</label><input id="defaultModel" type="text" placeholder="Qwen/Qwen3-Coder-30B-A3B-Instruct"></div>
                     </div>
 
                     <div class="agent-card">
@@ -238,6 +241,7 @@
                                 <option value="c">C</option>
                                 <option value="cpp">C++</option>
                                 <option value="python">Python</option>
+                                <option value="python-carla">Python (CARLA)</option>
                                 <option value="java">Java</option>
                             </select>
                         </div>
@@ -247,8 +251,6 @@
                                 <option value="">手动输入</option>
                                 <option value="写一个符合 MISRA C 的 CAN 消息发送辅助函数。">CAN 消息发送辅助函数</option>
                                 <option value="实现一个 LIN PID 奇偶校验辅助函数。">LIN PID 奇偶校验辅助函数</option>
-                                <option value="设计一个 automotive ethernet 帧解析器并校验 VLAN 字段。">Automotive Ethernet 帧解析器</option>
-                                <option value="实现 SOME/IP 请求解析器并校验 session。">SOME/IP 请求解析器</option>
                                 <option value="实现 UDS 安全访问和诊断会话处理。">UDS 安全访问处理</option>
                             </select>
                         </div>
@@ -287,17 +289,31 @@
                 <div class="panel">
                     <div class="tabs">
                         <div class="tab active" data-main-tab="code">生成代码</div>
-                        <div class="tab" data-main-tab="reviews">审查与历史</div>
+                        <div class="tab" data-main-tab="reviews">审查分层展示</div>
                         <div class="tab" data-main-tab="protocol">协议检查项</div>
                     </div>
 
                     <div class="tab-panel active" id="panel-code">
                         <div class="code-view" id="codeView">这里会显示生成的代码。</div>
                     </div>
+
                     <div class="tab-panel" id="panel-reviews">
+                        <div class="section-title">当前总视图</div>
                         <div class="review-list" id="reviewList"></div>
-                        <div class="review-list" id="historyList" style="margin-top: 14px;"></div>
+
+                        <div class="section-title">协议规则问题</div>
+                        <div class="review-list" id="protocolReviewList"></div>
+
+                        <div class="section-title">静态规则问题</div>
+                        <div class="review-list" id="staticReviewList"></div>
+
+                        <div class="section-title">LLM 审查问题</div>
+                        <div class="review-list" id="llmReviewList"></div>
+
+                        <div class="section-title">历史问题</div>
+                        <div class="review-list" id="historyList"></div>
                     </div>
+
                     <div class="tab-panel" id="panel-protocol">
                         <div class="review-list" id="protocolList"></div>
                     </div>
@@ -418,6 +434,15 @@
             $('outputFile').textContent = result?.output_file || '-';
             $('stat-last').textContent = result?.status || '未生成';
             $('stat-open-issues').textContent = String((result?.reviews || []).length);
+            const highConfidence = (result?.protocol_reviews || []).length + (result?.static_reviews || []).length;
+            $('stat-high-confidence').textContent = String(highConfidence);
+        }
+
+        function renderReviewGroup(targetId, title, items) {
+            $(targetId).innerHTML = items.length
+                ? `<div class="review-item"><strong>${title}</strong></div>` +
+                  items.map((review) => `<div class="review-item"><strong>[${review.severity}] ${review.agent}</strong><div>${review.message}</div></div>`).join('')
+                : `<div class="review-item"><strong>${title}：无</strong></div>`;
         }
 
         function renderResult(result) {
@@ -427,12 +452,16 @@
 
             const reviews = result?.reviews || [];
             $('reviewList').innerHTML = reviews.length
-                ? reviews.map((review) => `<div class="review-item"><strong>[${review.severity}] ${review.agent}</strong><div>${review.message}</div></div>`).join('')
+                ? reviews.map((review) => `<div class="review-item"><strong>[${review.severity}] ${review.agent}</strong><div>${review.message}</div><small>来源：${review.source_type || 'general'}</small></div>`).join('')
                 : '<div class="review-item"><strong>当前无阻塞审查意见</strong></div>';
+
+            renderReviewGroup('protocolReviewList', '协议规则问题', result?.protocol_reviews || []);
+            renderReviewGroup('staticReviewList', '静态规则问题', result?.static_reviews || []);
+            renderReviewGroup('llmReviewList', 'LLM 审查问题', result?.llm_reviews || []);
 
             const history = result?.review_history || [];
             $('historyList').innerHTML = history.length
-                ? history.map((review) => `<div class="review-item"><strong>历史问题 · ${review.agent}</strong><div>${review.message}</div></div>`).join('')
+                ? history.map((review) => `<div class="review-item"><strong>历史问题 · ${review.agent}</strong><div>${review.message}</div><small>来源：${review.source_type || 'general'}</small></div>`).join('')
                 : '<div class="review-item"><strong>暂无历史问题</strong></div>';
 
             const protocolFindings = result?.protocol_findings || [];
@@ -475,6 +504,9 @@
             state.lastResult = null;
             $('codeView').textContent = '这里会显示生成的代码。';
             $('reviewList').innerHTML = '';
+            $('protocolReviewList').innerHTML = '';
+            $('staticReviewList').innerHTML = '';
+            $('llmReviewList').innerHTML = '';
             $('historyList').innerHTML = '';
             $('protocolList').innerHTML = '';
             renderStatus(null);

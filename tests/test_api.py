@@ -98,6 +98,9 @@ def test_generate_endpoint_accepts_agent_specific_configs():
     assert data["status"] == "finished"
     assert data["code"]
     assert isinstance(data["protocol_findings"], list)
+    assert isinstance(data["protocol_reviews"], list)
+    assert isinstance(data["static_reviews"], list)
+    assert isinstance(data["llm_reviews"], list)
 
 
 def main():

@@ -1,6 +1,10 @@
 """V-Pilot 后端 FastAPI 入口。"""
+import json
 import os
+import re
+import subprocess
 import sys
+from datetime import datetime
 from typing import Optional
 
 import uvicorn
@@ -51,6 +55,15 @@ class SettingsRequest(BaseModel):
     agents: Optional[dict[str, AgentConfigRequest]] = None
 
 
+class CarlaRunRequest(BaseModel):
+    scenario: str
+    controller_file: Optional[str] = ""
+    backend: Optional[str] = "mock"
+    host: Optional[str] = ""
+    port: Optional[int] = 2000
+    timeout_s: Optional[float] = None
+
+
 def _serialize_review(review) -> dict:
     return {
         "review_id": getattr(review, "review_id", None),
@@ -58,6 +71,7 @@ def _serialize_review(review) -> dict:
         "severity": review.severity.value,
         "message": review.message,
         "line_number": review.line_number,
+        "source_type": getattr(review, "source_type", "general"),
         "first_seen_iteration": getattr(review, "first_seen_iteration", 0),
         "archived_at_iteration": getattr(review, "archived_at_iteration", None),
         "archive_reason": getattr(review, "archive_reason", None),
@@ -240,6 +254,9 @@ async def generate_code(request: CodeRequest):
             "log_file": state.log_file,
             "output_file": state.output_file,
             "reviews": [_serialize_review(review) for review in state.reviews],
+            "protocol_reviews": [_serialize_review(review) for review in state.protocol_reviews],
+            "static_reviews": [_serialize_review(review) for review in state.static_reviews],
+            "llm_reviews": [_serialize_review(review) for review in state.llm_reviews],
             "review_history": [
                 _serialize_review(review) for review in state.review_history
             ],
@@ -289,6 +306,135 @@ async def list_artifacts():
 async def read_artifact(kind: str, filename: str):
     path = _get_safe_artifact_path(kind, filename)
     return {"name": filename, "path": path, "content": _read_text_file(path)}
+
+
+_CARLA_SCENARIO_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def _carla_scenarios_dir() -> str:
+    return os.path.join(_get_repo_root(), "carla_sim", "scenarios")
+
+
+@app.get("/api/carla/scenarios")
+async def list_carla_scenarios():
+    scenarios_dir = _carla_scenarios_dir()
+    scenarios = []
+    if os.path.isdir(scenarios_dir):
+        for filename in sorted(os.listdir(scenarios_dir)):
+            if not filename.endswith(".json"):
+                continue
+            path = os.path.join(scenarios_dir, filename)
+            try:
+                with open(path, "r", encoding="utf-8") as file:
+                    data = json.load(file)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            simulation = data.get("simulation") or {}
+            attacks = data.get("attacks") or []
+            duration = simulation.get("duration", 20.0) if isinstance(simulation, dict) else 20.0
+            try:
+                duration = float(duration)
+            except (TypeError, ValueError):
+                duration = 20.0
+            scenarios.append(
+                {
+                    "name": data.get("name") or os.path.splitext(filename)[0],
+                    "description": data.get("description", ""),
+                    "attack_types": [
+                        attack.get("type")
+                        for attack in attacks
+                        if isinstance(attack, dict) and attack.get("type")
+                    ],
+                    "duration": duration,
+                }
+            )
+    return {"scenarios": scenarios}
+
+
+@app.post("/api/carla/run")
+def run_carla_scenario(request: CarlaRunRequest):
+    scenario_name = (request.scenario or "").strip()
+    if not _CARLA_SCENARIO_NAME.match(scenario_name):
+        raise HTTPException(status_code=400, detail="非法场景名。")
+    scenario_path = os.path.join(_carla_scenarios_dir(), f"{scenario_name}.json")
+    if not os.path.isfile(scenario_path):
+        raise HTTPException(status_code=400, detail="场景不存在。")
+    backend = (request.backend or "mock").strip().lower()
+    if backend not in {"mock", "carla"}:
+        raise HTTPException(status_code=400, detail="非法后端。")
+    host = (request.host or "").strip()
+    if backend == "carla" and not host:
+        raise HTTPException(status_code=400, detail="backend=carla 时必须提供 host。")
+    controller_file = (request.controller_file or "").strip()
+    controller_path = ""
+    if controller_file:
+        controller_path = _get_safe_artifact_path("output", controller_file)
+    port = int(request.port if request.port is not None else 2000)
+    run_id = f"{scenario_name}_{datetime.now():%Y%m%d_%H%M%S_%f}"
+    timeout_s = request.timeout_s
+    if timeout_s is None:
+        timeout_s = 120.0 if backend == "carla" else 60.0
+    repo_root = _get_repo_root()
+    output_dir = os.path.join(repo_root, "carla_sim", "runs")
+    cmd = [
+        sys.executable,
+        "-m",
+        "carla_sim.runner",
+        "--scenario",
+        os.path.abspath(scenario_path),
+        "--backend",
+        backend,
+        "--run-id",
+        run_id,
+        "--output-dir",
+        output_dir,
+    ]
+    if controller_path:
+        cmd.extend(["--controller", controller_path])
+    if host:
+        cmd.extend(["--host", host])
+    cmd.extend(["--port", str(port)])
+    env = dict(os.environ)
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    try:
+        completed = subprocess.run(
+            cmd,
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=float(timeout_s),
+            env=env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(
+            status_code=504, detail=f"CARLA 仿真运行超时（{timeout_s} s）。"
+        ) from exc
+    if completed.returncode != 0:
+        stderr_tail = (completed.stderr or "")[-2000:]
+        if completed.returncode == 2:
+            raise HTTPException(
+                status_code=400, detail=f"场景或控制器配置错误。\n{stderr_tail}"
+            )
+        if completed.returncode == 3:
+            raise HTTPException(
+                status_code=503, detail=f"CARLA 后端不可用。\n{stderr_tail}"
+            )
+        raise HTTPException(
+            status_code=500,
+            detail=f"CARLA 仿真运行失败（退出码 {completed.returncode}）。\n{stderr_tail}",
+        )
+    summary_path = os.path.join(output_dir, run_id, "summary.json")
+    try:
+        with open(summary_path, "r", encoding="utf-8") as file:
+            summary = json.load(file)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=500, detail="无法读取仿真结果 summary.json。") from exc
+    return {"status": "ok", "run_id": run_id, "summary": summary}
 
 
 if __name__ == "__main__":

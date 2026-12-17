@@ -118,7 +118,7 @@ class CoderAgent(Agent):
 
     def _extract_code_from_response(self, response: str) -> str:
         if "```" in response:
-            pattern = r"```(?:c|cpp|c\+\+|python|java|javascript|typescript)?\n?([\s\S]*?)```"
+            pattern = r"```(?:c|cpp|c\+\+|python-carla|python|java|javascript|typescript)?\n?([\s\S]*?)```"
             matches = re.findall(pattern, response)
             if matches:
                 return matches[0].strip()

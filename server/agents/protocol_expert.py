@@ -14,13 +14,28 @@ CONTEXT_MARKER = "## 车载协议专家建议"
 
 @dataclass(frozen=True)
 class ProtocolProfile:
-    """单个车载通信协议的静态指导信息。"""
+    """单个车载通信协议的静态指导信息。
+
+    关键词分为三组，控制协议识别精度：
+    - strong_keywords：强判别词，至少一个命中才算"识别到该协议"。
+    - weak_keywords：弱判别词（如 `eventgroup`），仅在已有强判别词命中时
+      作为加强证据，不单独触发识别。
+    - negative_keywords：负向词，若出现在需求中会抑制本协议识别。
+    """
 
     name: str
-    keywords: tuple[str, ...]
-    guidance: tuple[str, ...]
-    review_points: tuple[str, ...]
-    finding_templates: tuple["ProtocolFindingTemplate", ...]
+    strong_keywords: tuple[str, ...]
+    weak_keywords: tuple[str, ...] = ()
+    negative_keywords: tuple[str, ...] = ()
+    guidance: tuple[str, ...] = ()
+    review_points: tuple[str, ...] = ()
+    finding_templates: tuple["ProtocolFindingTemplate", ...] = ()
+
+    @property
+    def keywords(self) -> tuple[str, ...]:
+        """向后兼容的扁平关键词集合。"""
+
+        return self.strong_keywords + self.weak_keywords
 
 
 @dataclass(frozen=True)
@@ -36,7 +51,7 @@ class ProtocolFindingTemplate:
 
 CAN_PROFILE = ProtocolProfile(
     name="CAN",
-    keywords=(
+    strong_keywords=(
         "can",
         "controller area network",
         "canfd",
@@ -95,7 +110,7 @@ CAN_PROFILE = ProtocolProfile(
 
 LIN_PROFILE = ProtocolProfile(
     name="LIN",
-    keywords=(
+    strong_keywords=(
         "lin",
         "local interconnect network",
         "protected id",
@@ -155,16 +170,18 @@ LIN_PROFILE = ProtocolProfile(
 
 ETHERNET_PROFILE = ProtocolProfile(
     name="Automotive Ethernet",
-    keywords=(
+    strong_keywords=(
         "automotive ethernet",
         "车载以太网",
         "100base-t1",
         "1000base-t1",
+        "ether_type",
+        "ethertype",
+    ),
+    weak_keywords=(
         "avb",
         "tsn",
         "vlan",
-        "ether_type",
-        "ethertype",
         "mac address",
     ),
     guidance=(
@@ -207,14 +224,22 @@ ETHERNET_PROFILE = ProtocolProfile(
 
 SOMEIP_PROFILE = ProtocolProfile(
     name="SOME/IP",
-    keywords=(
+    strong_keywords=(
         "some/ip",
         "someip",
+        "some_ip",
         "some/ip-sd",
-        "service discovery",
-        "sd message",
-        "eventgroup",
         "rpc over ip",
+        "sd message",
+    ),
+    weak_keywords=(
+        "service discovery",
+        "eventgroup",
+        "event_group",
+    ),
+    negative_keywords=(
+        "uds",
+        "unified diagnostic services",
     ),
     guidance=(
         "解析 SOME/IP 报文前校验 message length、service id、method id 和 client/session 关联。",
@@ -255,7 +280,7 @@ SOMEIP_PROFILE = ProtocolProfile(
 
 UDS_PROFILE = ProtocolProfile(
     name="UDS",
-    keywords=(
+    strong_keywords=(
         "uds",
         "unified diagnostic services",
         "诊断服务",
@@ -264,9 +289,14 @@ UDS_PROFILE = ProtocolProfile(
         "routinecontrol",
         "readdataidentifier",
         "writedataidentifier",
-        "sub-function",
         "seed/key",
         "iso 14229",
+    ),
+    weak_keywords=(
+        "sub-function",
+        "sub_function",
+        "subfunction",
+        "sid",
     ),
     guidance=(
         "显式区分 UDS 服务 ID、子功能、肯定响应与否定响应。",
@@ -338,12 +368,34 @@ class VehicleProtocolExpertAgent(Agent):
         return state
 
     def detect_protocols(self, *texts: str) -> List[ProtocolProfile]:
+        """识别需求中涉及的车载协议。
+
+        判定规则：
+        1. 强判别词至少一个命中。
+        2. 负向词中至少一个出现时直接抑制。
+        3. 弱判别词不单独触发，只在强判别词已命中时纳入结果用于上下文增强。
+        """
+
         haystack = "\n".join(text or "" for text in texts).lower()
-        return [
-            profile
-            for profile in self._profiles
-            if any(keyword in haystack for keyword in profile.keywords)
-        ]
+        detected: List[ProtocolProfile] = []
+        for profile in self._profiles:
+            if profile.negative_keywords and any(
+                neg in haystack for neg in profile.negative_keywords
+            ):
+                continue
+            if any(self._keyword_in(haystack, kw) for kw in profile.strong_keywords):
+                detected.append(profile)
+        return detected
+
+    @staticmethod
+    def _keyword_in(haystack: str, keyword: str) -> bool:
+        """对关键词做宽松匹配：包含分隔符变体（空格/下划线/连字符）即可。"""
+
+        if keyword in haystack:
+            return True
+        normalized = keyword.replace("-", "").replace("_", "").replace(" ", "")
+        normalized_haystack = haystack.replace("-", "").replace("_", "").replace(" ", "")
+        return normalized in normalized_haystack
 
     def format_guidance(self, protocols: Iterable[ProtocolProfile]) -> str:
         lines = [CONTEXT_MARKER]
@@ -409,12 +461,30 @@ class VehicleProtocolExpertAgent(Agent):
             self.log(f"协议专家 LLM 调用失败，回退到本地模板: {exc}")
             return ""
 
-        parsed = self._parse_llm_guidance_response(response, protocols)
-        if parsed:
-            return parsed
+        parsed, findings = self._parse_llm_guidance_response(response, protocols)
+        if not parsed:
+            self.log("协议专家 LLM 响应无法解析，回退到本地模板。")
+            return ""
 
-        self.log("协议专家 LLM 响应无法解析，回退到本地模板。")
-        return ""
+        for finding in findings:
+            state.add_protocol_finding(finding)
+            self.log(f"LLM 协议检查项已注入: {finding.check_id} [{finding.severity.value}]")
+        return parsed
+
+    @staticmethod
+    def _coerce_severity(value) -> ReviewSeverity:
+        """将 LLM 返回的 severity 字符串安全映射为枚举。"""
+
+        if isinstance(value, ReviewSeverity):
+            return value
+        name = str(value or "info").strip().lower()
+        mapping = {
+            "info": ReviewSeverity.INFO,
+            "warning": ReviewSeverity.WARNING,
+            "error": ReviewSeverity.ERROR,
+            "critical": ReviewSeverity.CRITICAL,
+        }
+        return mapping.get(name, ReviewSeverity.INFO)
 
     def _extract_json_text(self, text: str) -> str:
         fenced_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, re.IGNORECASE)
@@ -455,24 +525,38 @@ class VehicleProtocolExpertAgent(Agent):
 
         return None
 
-    def _parse_llm_guidance_response(self, response: str, protocols: List[ProtocolProfile]) -> str:
+    def _parse_llm_guidance_response(
+        self,
+        response: str,
+        protocols: List[ProtocolProfile],
+    ) -> tuple[str, List[ProtocolFinding]]:
+        """解析 LLM 的协议建议响应。
+
+        返回 ``(context_block, findings)``：
+        - ``context_block``：拼装后的人类可读 context 文本。
+        - ``findings``：从 LLM structured_findings 解析得到的结构化检查项，
+          供 ``state.add_protocol_finding`` 写入。
+        """
+
         text = response.strip()
         if not text:
-            return ""
+            return "", []
 
         if CONTEXT_MARKER in text:
-            return text
+            return text, []
 
         json_text = self._extract_json_text(text)
         if not json_text:
-            return ""
+            return "", []
 
         try:
             data = json.loads(json_text)
         except json.JSONDecodeError:
-            return ""
+            return "", []
 
         lines = [CONTEXT_MARKER]
+        findings: List[ProtocolFinding] = []
+        seen_check_ids: set[str] = set()
         for profile in protocols:
             profile_data = self._protocol_payload(data, profile.name)
             if not isinstance(profile_data, dict):
@@ -497,18 +581,37 @@ class VehicleProtocolExpertAgent(Agent):
 
             lines.append("结构化检查项：")
             if isinstance(structured_findings, list) and structured_findings:
-                for finding in structured_findings:
-                    check_id = str(finding.get("check_id", "UNKNOWN"))
-                    severity = str(finding.get("severity", "info"))
-                    message = str(finding.get("message", ""))
-                    lines.append(f"- {check_id} [{severity}]: {message}")
+                for raw in structured_findings:
+                    if not isinstance(raw, dict):
+                        continue
+                    check_id = str(raw.get("check_id") or "").strip()
+                    if not check_id:
+                        continue
+                    severity = self._coerce_severity(raw.get("severity"))
+                    finding = ProtocolFinding(
+                        protocol=profile.name,
+                        check_id=check_id,
+                        category=str(raw.get("category") or "LLM 协议检查项"),
+                        severity=severity,
+                        message=str(raw.get("message") or "").strip() or check_id,
+                        recommendation=str(raw.get("recommendation") or "").strip(),
+                        source="LLM Protocol Expert",
+                    )
+                    if check_id in seen_check_ids:
+                        continue
+                    seen_check_ids.add(check_id)
+                    findings.append(finding)
+                    lines.append(
+                        f"- {finding.check_id} [{finding.severity.value}]: {finding.message}"
+                    )
             else:
                 lines.extend(
                     f"- {template.check_id} [{template.severity.value}]: {template.message}"
                     for template in profile.finding_templates
                 )
 
-        return "\n".join(lines).strip() if len(lines) > 1 else ""
+        block = "\n".join(lines).strip() if len(lines) > 1 else ""
+        return block, findings
 
     def _strip_expert_guidance(self, context: str) -> str:
         if CONTEXT_MARKER not in context:
@@ -538,6 +641,3 @@ class VehicleProtocolExpertAgent(Agent):
     ) -> None:
         for finding in self.iter_protocol_findings(protocols):
             state.add_protocol_finding(finding)
-
-
-CanLinProtocolExpertAgent = VehicleProtocolExpertAgent

@@ -27,6 +27,10 @@ def run_compliance_checks(code: str, language: str) -> List[ComplianceIssue]:
     """按语言运行静态合规检查。"""
 
     normalized = language.lower()
+    if normalized in {"python-carla", "carla", "carla-python"}:
+        from rules.carla_contract import check_carla_script
+
+        return check_carla_script(code)
     if normalized in {"c", "h"}:
         rules = C_RULES
     elif normalized in {"cpp", "c++", "cc", "cxx", "hpp"}:
@@ -106,6 +110,10 @@ def _strip_comments_and_strings(code: str) -> str:
             i += 1
 
     return "".join(result)
+
+
+# 公共别名，供其他模块（如 safety.py）复用。
+strip_comments_and_strings = _strip_comments_and_strings
 
 
 def _function_call_checker(

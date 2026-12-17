@@ -55,3 +55,6 @@ output/
 # Temporary files
 temp_chunk.wav
 *.tmp
+
+# CARLA simulation run artifacts
+carla_sim/runs/
