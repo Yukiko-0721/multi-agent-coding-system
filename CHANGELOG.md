@@ -158,6 +158,23 @@
   - 真实 CARLA 1.0 后端未验证：本机无 CARLA 服务端；Mock 结果 `backend="mock"`，不作为真实 CARLA 运行证据
 
 
+## 2026-12-18（真实 CARLA 1.0 部署联调、参考控制器修复与数据化展示）
+
+### 本次范围
+- 部署官方 CARLA 1.0 服务端（`Town10HD_Opt`，离屏低画质），完成原有 7 个场景的真实后端联调（各 400 tick、退出码 0）。
+- 修复参考控制器在真实 CARLA 弯道上的航向估计问题。
+- 生成 7 场景数据化展示报告与截图，并完成结题验收书填写。
+
+### 变更内容
+- 新增主机侧部署与运行工具（位于 `E:\carla-host` 工作区）：`start_carla_server.ps1`、`stop_carla_server.ps1`、`check_carla_server.ps1`、`run_scenarios_carla.ps1`、`tools/probe_carla.py`、`tools/build_data_report.py`、`tools/data_report_template.html`。
+- `carla_sim/examples/reference_controller.py`：改为由相邻 GNSS 位移估计车头朝向（拒绝不合理跳变），采用前方 10 m 纯跟踪，并按转向/速度收油限速，修复真实弯道过度转向冲出车道的问题。
+- 新增数据展示产物：`data_report/index.html`、`charts/*.png`、`series/*.csv`、`metrics_summary.csv`、`report_data.json` 及说明 `DATA_DEMO_GUIDE.md`、`SCREENSHOT_GUIDE.md`、`SERVER_REPORT.md`。
+- 更新结题验收书 `acceptance/大学生创新训练项目结题验收书_智能网联汽车漏洞验证分析.docx` 及 PDF 预览。
+
+### 验证结果
+- 真实 CARLA 1.0（`Town10HD_Opt`，155 个出生点）运行 7 个场景各 400 tick、退出码 0；修复后 baseline 无偏离、无碰撞。
+- 参考控制器修复提交记录：carla 相关 88 项测试通过。
+
 ## 2026-12-19（车云通信安全场景：TLS 降级、应用层重放、OTA 固件替换）
 
 ### 本次范围
