@@ -10,6 +10,7 @@ from carla_sim.attacks import create_attacks
 from carla_sim.attacks.base import AttackContext
 from carla_sim.backend import make_backend
 from carla_sim.bus import LinBodySlave, VirtualBus
+from carla_sim.cloud_layer import CloudServiceLayer
 from carla_sim.config import (
     SimConfig,
     default_controller_config,
@@ -110,6 +111,7 @@ class SimulationRunner:
             bus = None
             lin_slave = None
             service_layer = None
+            cloud_layer = None
             if scenario["bus"]["enabled"]:
                 if scenario["bus"]["kind"] == "can":
                     bus = VirtualBus(
@@ -123,6 +125,10 @@ class SimulationRunner:
                     max_requests_per_tick=scenario["service_layer"]["max_requests_per_tick"],
                     max_failed_auth_attempts=scenario["service_layer"]["max_failed_auth_attempts"],
                 )
+            if scenario["cloud_layer"]["enabled"]:
+                cloud_layer = CloudServiceLayer(
+                    hardened=scenario["cloud_layer"]["hardened"],
+                )
 
             ctx = AttackContext(
                 backend=backend_obj,
@@ -132,6 +138,7 @@ class SimulationRunner:
                 metrics_cfg=dict(scenario["metrics"]),
                 dt=dt,
                 origin=origin,
+                cloud_layer=cloud_layer,
             )
             for attack in attacks:
                 attack.setup(ctx)
@@ -236,6 +243,7 @@ class SimulationRunner:
                 return total
 
             stats = dict(service_layer.stats) if service_layer is not None else {}
+            cloud_stats = dict(cloud_layer.stats) if cloud_layer is not None else {}
             lin_accepted = lin_slave.accepted_count if lin_slave is not None else 0
             max_cross = float(recorder.max_cross_track_error_m)
             summary = {
@@ -265,6 +273,12 @@ class SimulationRunner:
                     "service_rejected": int(stats.get("rejected", 0)),
                     "dos_overload_ticks": int(stats.get("dos_overload_ticks", 0)),
                     "lin_accepted_count": int(lin_accepted),
+                    "tls_downgraded": int(cloud_stats.get("tls_downgraded_handshakes", 0)),
+                    "tls_rejected": int(cloud_stats.get("tls_rejected_handshakes", 0)),
+                    "replay_accepted": int(cloud_stats.get("replay_accepted", 0)),
+                    "replay_rejected": int(cloud_stats.get("replay_rejected", 0)),
+                    "ota_firmware_accepted": int(cloud_stats.get("ota_accepted", 0)),
+                    "ota_firmware_rejected": int(cloud_stats.get("ota_rejected", 0)),
                 },
                 "attacks": attack_results,
                 "warnings": list(warnings),
@@ -277,6 +291,15 @@ class SimulationRunner:
                     "scenario": scenario,
                 },
             }
+            if cloud_layer is not None:
+                summary["cloud"] = {
+                    "hardened": cloud_layer.hardened,
+                    "tls_negotiated_version": cloud_layer.negotiated_version,
+                    "tls_negotiated_cipher": cloud_layer.negotiated_cipher,
+                    "initial_firmware_version": cloud_layer.initial_firmware_version,
+                    "active_firmware": cloud_layer.active_firmware,
+                    "stats": dict(cloud_layer.stats),
+                }
             summary_path = recorder.write_summary(summary)
             samples_path = recorder.samples_path
         finally:

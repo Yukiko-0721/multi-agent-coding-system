@@ -1,9 +1,12 @@
 """攻击插件注册表与工厂。"""
+from carla_sim.attacks.app_replay import AppReplayAttack
 from carla_sim.attacks.base import Attack, AttackContext, number_param
 from carla_sim.attacks.can_inject import CanInjectAttack
 from carla_sim.attacks.gnss_spoof import GnssSpoofAttack
+from carla_sim.attacks.ota_firmware import OtaFirmwareReplaceAttack
 from carla_sim.attacks.scenario_attack import ScenarioAttack
 from carla_sim.attacks.someip_uds import SomeIpUdsAttack
+from carla_sim.attacks.tls_downgrade import TlsDowngradeAttack
 from carla_sim.errors import ConfigError
 
 ATTACK_REGISTRY = {
@@ -11,6 +14,9 @@ ATTACK_REGISTRY = {
     "can_inject": CanInjectAttack,
     "someip_uds": SomeIpUdsAttack,
     "scenario_attack": ScenarioAttack,
+    "tls_downgrade": TlsDowngradeAttack,
+    "app_replay": AppReplayAttack,
+    "ota_firmware_replace": OtaFirmwareReplaceAttack,
 }
 
 

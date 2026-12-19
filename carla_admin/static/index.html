@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CARLA 安全仿真管理台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234da3ff'/%3E%3Ctext x='32' y='44' font-size='38' font-family='Segoe UI, sans-serif' font-weight='700' text-anchor='middle' fill='%230b1220'%3EC%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">C</div>
+      <div class="brand-text">
+        <h1>CARLA 安全仿真管理台</h1>
+        <p>智能网联汽车漏洞验证与分析 · 攻击场景运行与演示</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div id="serverPill" class="pill pill-unknown" title="CARLA 服务端状态">
+        <span class="dot"></span><span id="serverPillText">检测中…</span>
+      </div>
+      <button id="refreshAllBtn" class="btn btn-ghost" type="button">刷新</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="主导航">
+    <button class="tab active" data-tab="overview" type="button">总览</button>
+    <button class="tab" data-tab="scenarios" type="button">场景管理</button>
+    <button class="tab" data-tab="runs" type="button">运行记录</button>
+    <button class="tab" data-tab="report" type="button">数据报告</button>
+  </nav>
+
+  <main class="main">
+    <!-- 总览 -->
+    <section id="view-overview" class="view active">
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">仿真场景</div>
+          <div class="stat-value" id="statScenarios">–</div>
+          <div class="stat-sub" id="statCloud">车云安全场景 –</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">运行记录</div>
+          <div class="stat-value" id="statRuns">–</div>
+          <div class="stat-sub" id="statLatest">最近运行：–</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">活动任务</div>
+          <div class="stat-value" id="statJobs">–</div>
+          <div class="stat-sub" id="statJobsSub">排队 – · 运行 –</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">CARLA 服务端</div>
+          <div class="stat-value" id="statServer">–</div>
+          <div class="stat-sub" id="statServerSub">127.0.0.1:2000</div>
+        </div>
+      </div>
+
+      <div class="overview-grid">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>CARLA 服务端控制</h2>
+            <span class="muted" id="serverCheckedAt">–</span>
+          </div>
+          <div class="kv-list" id="serverInfo">
+            <div class="kv"><span>状态</span><strong>检测中…</strong></div>
+          </div>
+          <div class="btn-row">
+            <button id="carlaStartBtn" class="btn btn-primary" type="button">启动服务端</button>
+            <button id="carlaStopBtn" class="btn btn-danger" type="button">停止服务端</button>
+            <button id="carlaProbeBtn" class="btn btn-ghost" type="button">重新探测</button>
+          </div>
+          <p class="hint">服务端启动依赖 <code>start_carla_server.ps1</code>，首次就绪通常需要 30~120 秒。探测信息缓存 15 秒。</p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>快速演示</h2>
+          </div>
+          <div class="quick-actions">
+            <button class="quick-btn" id="demoAllMock" type="button">
+              <span class="quick-title">全部 10 场景 · Mock 演示</span>
+              <span class="quick-desc">不依赖 CARLA 服务端，快速走完全部内置攻击场景</span>
+            </button>
+            <button class="quick-btn" id="demoCloudCarla" type="button">
+              <span class="quick-title">车云三场景 · 真实 CARLA</span>
+              <span class="quick-desc">TLS 降级、应用层重放、OTA 固件替换，含车辆运动数据</span>
+            </button>
+            <button class="quick-btn" id="demoLegacyCarla" type="button">
+              <span class="quick-title">原 7 场景 · 真实 CARLA</span>
+              <span class="quick-desc">baseline 与 CAN / GNSS / 服务层六类原有攻击场景</span>
+            </button>
+          </div>
+          <p class="hint">批量任务按队列串行执行，可在底部任务栏查看进度与日志。</p>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>最近运行</h2>
+          <button class="btn btn-ghost btn-sm" type="button" data-goto="runs">查看全部</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="recentRunsTable">
+            <thead>
+              <tr><th>运行 ID</th><th>场景</th><th>后端</th><th>成功/总数</th><th>最大横向偏差</th><th>时间</th></tr>
+            </thead>
+            <tbody><tr><td colspan="6" class="empty">暂无运行记录</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- 场景管理 -->
+    <section id="view-scenarios" class="view">
+      <div class="toolbar">
+        <input id="scenarioSearch" class="input search" type="search" placeholder="搜索场景名称 / 描述 / 攻击类型…">
+        <select id="scenarioFilter" class="input select">
+          <option value="all">全部场景</option>
+          <option value="cloud">车云层场景</option>
+          <option value="service">服务层场景</option>
+          <option value="bus">总线场景</option>
+          <option value="hardened">加固模式</option>
+          <option value="invalid">校验异常</option>
+        </select>
+        <div class="toolbar-spacer"></div>
+        <label class="inline-check"><input type="checkbox" id="selectAllScenarios"> 全选</label>
+        <select id="batchBackend" class="input select">
+          <option value="mock">批量后端：Mock</option>
+          <option value="carla">批量后端：真实 CARLA</option>
+        </select>
+        <button id="batchRunBtn" class="btn btn-primary" type="button" disabled>批量运行选中 (0)</button>
+      </div>
+      <div id="scenarioGrid" class="card-grid">
+        <div class="empty-panel">加载场景中…</div>
+      </div>
+    </section>
+
+    <!-- 运行记录 -->
+    <section id="view-runs" class="view">
+      <div class="runs-layout">
+        <aside class="panel runs-list-panel">
+          <div class="panel-head">
+            <h2>运行记录</h2>
+            <button id="reloadRunsBtn" class="btn btn-ghost btn-sm" type="button">刷新</button>
+          </div>
+          <input id="runSearch" class="input search full" type="search" placeholder="筛选运行 ID / 场景 / 后端…">
+          <div id="runList" class="run-list">
+            <div class="empty-panel">加载中…</div>
+          </div>
+        </aside>
+        <div class="runs-detail-wrap">
+          <div id="runDetailEmpty" class="panel empty-panel detail-empty">请选择左侧一条运行记录查看详情</div>
+          <div id="runDetail" class="hidden">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 id="rdTitle">–</h2>
+                  <p class="muted" id="rdSubtitle">–</p>
+                </div>
+                <span id="rdBackendBadge" class="badge">–</span>
+              </div>
+              <div class="detail-cards" id="rdCards"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h2>攻击结果</h2></div>
+              <div class="table-wrap">
+                <table class="data-table" id="rdAttacksTable">
+                  <thead><tr><th>攻击类型</th><th>结果</th><th>原因 / 结论</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <h2>车辆运动曲线</h2>
+                <div class="chart-legend">
+                  <span><i class="legend-line speed"></i>速度 (m/s)</span>
+                  <span><i class="legend-line cte"></i>横向偏差 (m)</span>
+                  <span><i class="legend-block attack"></i>攻击活跃区间</span>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="speedChart" height="180"></canvas>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="cteChart" height="180"></canvas>
+              </div>
+              <p class="hint" id="chartHint"></p>
+            </div>
+            <div class="panel" id="rdCloudPanel">
+              <div class="panel-head"><h2>车云层状态</h2></div>
+              <pre id="rdCloudJson" class="code-block"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 数据报告 -->
+    <section id="view-report" class="view">
+      <div class="toolbar">
+        <span class="toolbar-title">已有数据化展示报告</span>
+        <div class="toolbar-spacer"></div>
+        <a class="btn btn-ghost" href="/data-report/" target="_blank" rel="noopener">新窗口打开</a>
+        <button id="reloadReportBtn" class="btn btn-ghost" type="button">重载报告</button>
+      </div>
+      <div class="report-frame-wrap">
+        <iframe id="reportFrame" src="/data-report/" title="数据化展示报告"></iframe>
+      </div>
+    </section>
+  </main>
+
+  <!-- 底部任务 Dock -->
+  <div id="jobDock" class="job-dock hidden">
+    <div class="job-dock-head">
+      <strong>任务队列</strong>
+      <span id="jobDockCount" class="muted"></span>
+      <button id="jobDockToggle" class="btn btn-ghost btn-sm" type="button">收起</button>
+    </div>
+    <div id="jobDockBody" class="job-dock-body"></div>
+  </div>
+
+  <!-- 弹窗 -->
+  <div id="modalMask" class="modal-mask hidden">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="modalTitle">–</h3>
+        <button id="modalCloseBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalFoot" class="modal-foot"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

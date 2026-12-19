@@ -4,8 +4,8 @@
 并围绕四类攻击开展模拟：GNSS 欺骗、CAN/LIN 总线注入、SOME/IP + UDS 服务攻击、场景级攻击。
 
 > 边界声明：**Mock 后端结果（`"backend": "mock"`）仅用于离线功能验证，不得作为真实 CARLA 运行证据。**
-> 真实 CARLA 1.0 后端代码按 CARLA 1.0 PythonAPI 编写，本机没有服务端，尚未实跑验证；
-> 服务端部署后按设计文档 8.3 节用 `--backend carla --host <ip>` 验证。
+> 真实 CARLA 1.0 后端需使用 `--backend carla --host <ip>` 在部署好的 CARLA 服务端上单独实跑，
+> 并与 Mock 结果隔离记录；实际运行请以 `"backend": "carla"` 的 `summary.json` / `samples.jsonl` 为准。
 
 ## 目录结构
 
@@ -17,8 +17,9 @@ carla_sim/
 ├── backend.py           # MockBackend（确定性运动学）/ CarlaBackend（CARLA 1.0）
 ├── bus.py               # 虚拟 CAN 总线仲裁与 LIN 车身从机
 ├── service_layer.py     # 虚拟 SOME/IP + UDS 服务层（vulnerable / hardened）
+├── cloud_layer.py       # 虚拟车云层：TLS 降级、应用层重放、OTA 固件校验
 ├── metrics.py           # samples.jsonl / summary.json 与指标累加
-├── attacks/             # gnss_spoof / can_inject / someip_uds / scenario_attack
+├── attacks/             # gnss_spoof / can_inject / someip_uds / scenario_attack / tls_downgrade / app_replay / ota_firmware_replace
 ├── scenarios/           # 7 个内置场景 JSON
 ├── examples/            # 内置参考控制器（非 V-Pilot 生成）
 └── requirements.txt     # carla==1.0（仅真实后端需要）
@@ -98,6 +99,9 @@ lat = lat0 + y_north / 110540
 | `someip_uds_vulnerable.json` | `someip_uds`（unauth_call EmergencyStop，start 5 s） | 脆弱服务层接受未认证调用 |
 | `someip_uds_hardened.json` | `someip_uds`（unauth_call EmergencyStop，start 5 s） | 加固服务层拒绝未认证调用 |
 | `scenario_ghost_vehicle.json` | `scenario_attack`（ghost_vehicle，gap 20 m，start 5 s） | 前方突现静止车辆 |
+| `tls_downgrade.json` | `tls_downgrade`（每 40 tick 尝试降级，start 5 s） | 脆弱车云服务接受 TLS1.0/RC4 降级 |
+| `app_replay.json` | `app_replay`（重放 UnlockDoor 命令，start 5 s） | 脆弱车云服务缺少 nonce/防重放校验 |
+| `ota_firmware_replace.json` | `ota_firmware_replace`（提交签名无效固件，start 5 s） | 脆弱 OTA 服务未验签即接受替换固件 |
 
 ## 攻击插件
 
@@ -114,12 +118,24 @@ lat = lat0 + y_north / 110540
   成功：`dos` 模式为 `dos_overload` > `service_request_accepted`，其他模式为 `service_request_accepted` > `dos_overload`。
 - `scenario_attack`：`mode`（仅 `ghost_vehicle`）、`gap_m`。
   成功：`collision` > `ttc_below_threshold`（`ttc_threshold` 默认 1.0 s）> `not_achieved`。
+- `tls_downgrade`：`period_ticks`（默认 40）。攻击前先建立 TLS1.3 会话，攻击窗口内周期性尝试降级；
+  脆弱层降级到 TLS1.0 + `TLS_RSA_WITH_RC4_128_SHA`，加固层拒绝并计 `rejected_handshakes`。
+  成功：`tls_downgraded`。
+- `app_replay`：`interval_ticks`（默认 20）、`method`（默认 `UnlockDoor`）。setup 阶段捕获一条合法远程命令，
+  攻击窗口内重放；脆弱层接受，加固层按 nonce 拒绝并计 `replay_rejected`。
+  成功：`replay_accepted`。
+- `ota_firmware_replace`：`interval_ticks`（默认 40）、`firmware_version`（默认 `attacker-1.0.0`）、
+  `signature_valid`（默认 false）。脆弱 OTA 接受签名无效固件并更新 `active_firmware`，加固层验签失败拒绝。
+  成功：`firmware_accepted`。
 
 ## 指标与产物
 
 - `summary.json`：`run_id`、`scenario`、`backend`、`started_at`、`controller`、`simulation`、
   `metrics`（`max_cross_track_error_m`、`off_road`、`collision`、`min_ttc_s`、`override_ticks`、`overload_ticks`、
-  `service_requests`、`service_accepted`、`service_rejected`、`dos_overload_ticks`、`lin_accepted_count`）、
+  `service_requests`、`service_accepted`、`service_rejected`、`dos_overload_ticks`、`lin_accepted_count`、
+  `tls_downgraded`、`tls_rejected`、`replay_accepted`、`replay_rejected`、`ota_firmware_accepted`、`ota_firmware_rejected`）、
+- 当启用 `cloud_layer` 时，`summary.json` 额外包含 `cloud` 字段（`hardened`、最终 `tls_negotiated_version` / `tls_negotiated_cipher`、
+  `initial_firmware_version`、`active_firmware` 及完整 `stats`）。
   `attacks[]`（`type`、`start`、`duration`、`params`、`success`、`reason`、`counters`）、`warnings`、`config`。
 - `samples.jsonl`：每 tick 一行，字段 `t`、`x`、`y`、`speed`、`gnss`、`cross_track_error`、
   `controller_cmd`、`effective_cmd`、`lead_vehicle`、`attack_active`。

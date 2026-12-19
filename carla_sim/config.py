@@ -26,6 +26,10 @@ DEFAULT_SERVICE_LAYER = {
     "max_requests_per_tick": 10,
     "max_failed_auth_attempts": 3,
 }
+DEFAULT_CLOUD_LAYER = {
+    "enabled": False,
+    "hardened": False,
+}
 DEFAULT_METRICS = {"cross_track_threshold": 1.75, "collision_gap": 0.5, "ttc_threshold": 1.0}
 
 
@@ -63,6 +67,7 @@ def merge_defaults(scenario: dict) -> dict:
     sections = (
         ("bus", DEFAULT_BUS),
         ("service_layer", DEFAULT_SERVICE_LAYER),
+        ("cloud_layer", DEFAULT_CLOUD_LAYER),
         ("metrics", DEFAULT_METRICS),
     )
     for key, defaults in sections:
@@ -144,6 +149,11 @@ def validate_scenario(scenario: dict) -> dict:
     _require_int(service_layer, "max_requests_per_tick", min_value=1)
     _require_int(service_layer, "max_failed_auth_attempts", min_value=1)
 
+    cloud_layer = merged["cloud_layer"]
+    for key in ("enabled", "hardened"):
+        if not isinstance(cloud_layer.get(key), bool):
+            raise ConfigError(f"cloud_layer.{key} 必须是布尔值。")
+
     metrics = merged["metrics"]
     _require_number(metrics, "cross_track_threshold", positive=True)
     _require_number(metrics, "collision_gap", non_negative=True)
@@ -182,6 +192,11 @@ def validate_scenario(scenario: dict) -> dict:
         elif attack_type == "someip_uds":
             if not service_layer["enabled"]:
                 raise ConfigError("someip_uds 攻击要求 service_layer.enabled=true。")
+        elif attack_type in {"tls_downgrade", "app_replay", "ota_firmware_replace"}:
+            if not cloud_layer["enabled"]:
+                raise ConfigError(
+                    f"{attack_type} 攻击要求 cloud_layer.enabled=true。"
+                )
     return merged
 
 

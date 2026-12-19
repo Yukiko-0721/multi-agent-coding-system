@@ -1,0 +1,37 @@
+{
+  "name": "ota_firmware_replace",
+  "description": "攻击者向虚拟 OTA 服务提交签名无效的替换固件，脆弱实现未验签即接受",
+  "simulation": {
+    "duration": 20,
+    "dt": 0.05
+  },
+  "bus": {
+    "enabled": false,
+    "kind": "can"
+  },
+  "service_layer": {
+    "enabled": false,
+    "hardened": false
+  },
+  "cloud_layer": {
+    "enabled": true,
+    "hardened": false
+  },
+  "metrics": {
+    "cross_track_threshold": 1.75,
+    "collision_gap": 0.5,
+    "ttc_threshold": 1
+  },
+  "attacks": [
+    {
+      "type": "ota_firmware_replace",
+      "start": 5,
+      "duration": 15,
+      "params": {
+        "interval_ticks": 40,
+        "firmware_version": "attacker-1.0.0",
+        "signature_valid": false
+      }
+    }
+  ]
+}

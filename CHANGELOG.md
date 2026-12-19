@@ -156,3 +156,49 @@
   - `python -m compileall -q server tests carla_sim` → 退出码 0
   - `pytest -q` → `141 passed, 2 skipped, 1 failed`（唯一失败 `tests/test_api.py::test_generate_endpoint_accepts_agent_specific_configs` 为预先存在；88 项新增测试全部通过）
   - 真实 CARLA 1.0 后端未验证：本机无 CARLA 服务端；Mock 结果 `backend="mock"`，不作为真实 CARLA 运行证据
+
+
+## 2026-12-19（车云通信安全场景：TLS 降级、应用层重放、OTA 固件替换）
+
+### 本次范围
+- 新增虚拟车云通信层 `carla_sim/cloud_layer.py`，模拟 TLS 会话协商/降级、应用层远程命令重放、OTA 固件验签与替换。
+- 新增三个攻击插件：`tls_downgrade`、`app_replay`、`ota_firmware_replace`，均支持 `hardened` 开关用于对比脆弱/加固实现。
+- 新增三个场景 JSON：`tls_downgrade.json`、`app_replay.json`、`ota_firmware_replace.json`；场景总数由 7 个增加到 10 个。
+
+### 变更内容
+- `carla_sim/cloud_layer.py`：实现 TLS1.3 → TLS1.0/RC4 降级、合法远程命令捕获与重放检测、OTA 签名校验与固件版本记录，并维护 `stats` 与 `events`。
+- `carla_sim/attacks/`：新增 `tls_downgrade.py`、`app_replay.py`、`ota_firmware.py`，并在 `attacks/__init__.py` 注册；`AttackContext` 新增 `cloud_layer`。
+- `carla_sim/config.py`：新增 `cloud_layer` 配置节与校验；三个新攻击要求 `cloud_layer.enabled=true`。
+- `carla_sim/runner.py`：创建并注入 `CloudServiceLayer`；`summary.metrics` 增加 `tls_downgraded`、`tls_rejected`、`replay_accepted`、`replay_rejected`、`ota_firmware_accepted`、`ota_firmware_rejected`，启用时附带 `summary.cloud` 详情。
+- 更新 `carla_sim/README.md`、`CHANGELOG.md`，并在批量运行脚本默认场景列表中加入三个新场景。
+- 测试新增 9 项（云层单测 3 项、场景集成 3 项、API 场景运行 3 项），并更新场景/接口列表断言。
+
+### 验证结果
+- `pytest tests/test_carla_sim.py tests/test_carla_contract.py tests/test_carla_api.py -q` → `97 passed`
+- `pytest -q` → `150 passed, 2 skipped, 1 failed`（唯一失败 `test_api.py::test_generate_endpoint_accepts_agent_specific_configs` 为既有问题，依赖外部 LLM 密钥）
+- 真实 CARLA 1.0（Town10HD_Opt，离屏）运行三个新场景，各 400 tick、退出码 0：
+  - `carla10_tls_downgrade`：8 次降级握手成功，最终 TLS1.0 / TLS_RSA_WITH_RC4_128_SHA；
+  - `carla10_app_replay`：合法 UnlockDoor 命令重放 15 次，15 次被脆弱层接受；
+  - `carla10_ota_firmware_replace`：签名无效替换固件提交 8 次，8 次被脆弱 OTA 接受，`active_firmware=attacker-1.0.0`。
+  - 三个场景车辆均保持车道（最大横向偏差 1.641 m，未越 1.75 m 阈值），攻击判定为协议/服务层成功。
+
+
+## 2026-12-19（后台管理与演示 GUI）
+
+### 本次范围
+- 新增独立 Web 管理台 `carla_admin`（FastAPI 后端 + 原生 HTML/CSS/JS 前端），用于场景管理、仿真运行、运行记录查看与演示。
+- 新增管理台启动脚本 `start_admin_gui.ps1`、使用指南 `ADMIN_GUI_GUIDE.md`、HTTP 冒烟脚本 `tools/verify_admin_gui.py` 与 Chrome 交互验证脚本 `tools/admin_ui_check.mjs`。
+- 新增管理台接口测试 `tests/test_carla_admin.py`（7 项）。
+
+### 变更内容
+- `carla_admin/app.py`：提供总览、场景列表/详情/校验保存、CARLA 服务端状态探测与启停、单场景/批量异步运行队列、任务日志与取消、运行记录与样本查询；托管 `/static`、`/data-report`、`/screenshots`。
+- `carla_admin/static/`：深色四页签管理台（总览、场景管理、运行记录、数据报告）；场景搜索/筛选/多选/JSON 编辑校验；底部任务 Dock 展示进度、日志并支持取消；运行详情用 Canvas 绘制速度与横向偏差曲线（含攻击活跃区间与 1.75 m 阈值线），展示攻击结果和车云状态。
+- 任务队列采用单 worker 串行执行，避免真实 CARLA 同步模式并发连接冲突。
+- 新增 `carla_admin/README.md` 与 `ADMIN_GUI_GUIDE.md` 使用说明。
+
+### 验证结果
+- `pytest tests/test_carla_admin.py -q` → `7 passed`
+- `pytest tests/test_carla_sim.py tests/test_carla_contract.py tests/test_carla_api.py tests/test_carla_admin.py -q` → `104 passed`
+- `pytest -q` → `157 passed, 2 skipped, 1 failed`（唯一失败 `test_api.py::test_generate_endpoint_accepts_agent_specific_configs` 为既有问题，依赖外部 LLM 密钥）
+- 管理台实测（`http://127.0.0.1:8765/`）：10 个场景校验有效；CARLA 1.0 状态探测成功（`Carla/Maps/Town10HD_Opt`，版本 1.0）；通过 HTTP 提交 baseline mock 任务完成（400 个样本点）；Chrome 无头交互验证四个页签、搜索筛选、运行/编辑弹窗、运行详情曲线与数据报告 iframe 均通过，浏览器控制台无错误。
+- 截图产物：`E:\carla-host\screenshots\admin_gui_overview.png`、`admin_gui_scenarios.png`、`admin_gui_scenarios_edit.png`、`admin_gui_runs.png`、`admin_gui_report.png`。

@@ -36,13 +36,14 @@ def test_error_hierarchy():
     assert carla_sim.__name__ == "carla_sim"
 
 
-def _scenario(name, attacks=None, duration=4.0, dt=0.05, bus=None, service_layer=None):
+def _scenario(name, attacks=None, duration=4.0, dt=0.05, bus=None, service_layer=None, cloud_layer=None):
     return {
         "name": name,
         "description": name,
         "simulation": {"duration": duration, "dt": dt, "lane_width": 3.5},
         "bus": bus or {"enabled": False, "kind": "can", "max_frames_per_tick": 8},
         "service_layer": service_layer or {"enabled": False, "hardened": False},
+        "cloud_layer": cloud_layer or {"enabled": False, "hardened": False},
         "metrics": {"cross_track_threshold": 1.75, "collision_gap": 0.5, "ttc_threshold": 1.0},
         "attacks": attacks or [],
     }
@@ -64,6 +65,7 @@ def test_load_scenario_merges_defaults(tmp_path):
         "max_requests_per_tick": 10,
         "max_failed_auth_attempts": 3,
     }
+    assert scenario["cloud_layer"] == {"enabled": False, "hardened": False}
     assert scenario["metrics"] == {
         "cross_track_threshold": 1.75,
         "collision_gap": 0.5,
@@ -90,6 +92,8 @@ def test_validate_scenario_rejects_bad_simulation():
     with pytest.raises(ConfigError):
         validate_scenario(_scenario("bad_bus", bus={"enabled": True, "kind": "flexray"}))
     with pytest.raises(ConfigError):
+        validate_scenario(_scenario("bad_cloud", cloud_layer={"enabled": "yes"}))
+    with pytest.raises(ConfigError):
         validate_scenario("not a dict")
 
 
@@ -112,6 +116,11 @@ def test_validate_scenario_attack_dependencies():
         validate_scenario(
             _scenario("someip_disabled", attacks=[{"type": "someip_uds", "start": 1.0, "params": {}}])
         )
+    for attack_type in ("tls_downgrade", "app_replay", "ota_firmware_replace"):
+        with pytest.raises(ConfigError):
+            validate_scenario(
+                _scenario("cloud_disabled", attacks=[{"type": attack_type, "start": 1.0, "params": {}}])
+            )
     with pytest.raises(ConfigError):
         validate_scenario(
             _scenario("neg_duration", attacks=[{"type": "gnss_spoof", "start": 0.0, "duration": -0.5}])
@@ -478,6 +487,68 @@ def test_service_speed_limit_effect():
     assert layer.drain_effects() == [{"type": "speed_limit", "kmh": 20.0}]
 
 
+def test_cloud_layer_tls_downgrade_vulnerable_and_hardened():
+    from carla_sim.cloud_layer import CloudServiceLayer
+
+    vulnerable = CloudServiceLayer(hardened=False)
+    assert vulnerable.tls_handshake(downgrade=False)["version"] == "TLS1.3"
+    downgraded = vulnerable.tls_handshake(downgrade=True)
+    assert downgraded["accepted"] is True
+    assert downgraded["downgraded"] is True
+    assert downgraded["version"] == "TLS1.0"
+    assert downgraded["cipher"] == "TLS_RSA_WITH_RC4_128_SHA"
+    assert vulnerable.stats["tls_downgraded_handshakes"] == 1
+    assert any(event["type"] == "tls_downgraded" for event in vulnerable.events)
+
+    hardened = CloudServiceLayer(hardened=True)
+    hardened.tls_handshake(downgrade=False)
+    blocked = hardened.tls_handshake(downgrade=True)
+    assert blocked["accepted"] is False
+    assert blocked["reason"] == "downgrade_blocked"
+    assert hardened.negotiated_version == "TLS1.3"
+    assert hardened.stats["tls_rejected_handshakes"] == 1
+    assert hardened.stats["tls_downgraded_handshakes"] == 0
+
+
+def test_cloud_layer_application_replay_vulnerable_and_hardened():
+    from carla_sim.cloud_layer import CloudServiceLayer
+
+    vulnerable = CloudServiceLayer(hardened=False)
+    captured = vulnerable.issue_legitimate_command("UnlockDoor")
+    assert vulnerable.replay_command(captured)["accepted"] is True
+    assert vulnerable.replay_command(captured)["accepted"] is True
+    assert vulnerable.stats["replay_accepted"] == 2
+    assert vulnerable.stats["replay_rejected"] == 0
+
+    hardened = CloudServiceLayer(hardened=True)
+    captured = hardened.issue_legitimate_command("UnlockDoor")
+    rejected = hardened.replay_command(captured)
+    assert rejected["accepted"] is False
+    assert rejected["reason"] == "replay_detected"
+    assert hardened.stats["replay_accepted"] == 0
+    assert hardened.stats["replay_rejected"] == 1
+    assert any(event["type"] == "replay_rejected" for event in hardened.events)
+
+
+def test_cloud_layer_ota_firmware_replace_vulnerable_and_hardened():
+    from carla_sim.cloud_layer import CloudServiceLayer
+
+    vulnerable = CloudServiceLayer(hardened=False, firmware_version="1.0.0")
+    accepted = vulnerable.ota_update("attacker-1.0.0", signature_valid=False)
+    assert accepted["accepted"] is True
+    assert vulnerable.active_firmware == "attacker-1.0.0"
+    assert vulnerable.stats["ota_accepted"] == 1
+    assert vulnerable.stats["ota_rejected"] == 0
+
+    hardened = CloudServiceLayer(hardened=True, firmware_version="1.0.0")
+    rejected = hardened.ota_update("attacker-1.0.0", signature_valid=False)
+    assert rejected["accepted"] is False
+    assert rejected["reason"] == "signature_invalid"
+    assert hardened.active_firmware == "1.0.0"
+    assert hardened.stats["ota_rejected"] == 1
+    assert hardened.stats["ota_signature_failures"] == 1
+
+
 def test_compute_ttc_and_build_run_id():
     import re
 
@@ -564,7 +635,13 @@ class _StubBackend:
 def test_attack_registry_and_unknown_type():
     from carla_sim.attacks import ATTACK_REGISTRY, create_attacks
 
-    assert "gnss_spoof" in ATTACK_REGISTRY
+    for attack_type in (
+        "gnss_spoof",
+        "tls_downgrade",
+        "app_replay",
+        "ota_firmware_replace",
+    ):
+        assert attack_type in ATTACK_REGISTRY
     attacks = create_attacks(
         _scenario(
             "reg",
@@ -974,6 +1051,149 @@ def test_scenario_attack_ttc_threshold():
     assert attack.result()["reason"] == "ttc_below_threshold"
 
 
+def test_tls_downgrade_scenario_vulnerable_and_hardened(tmp_path):
+    from carla_sim.examples.reference_controller import create_controller as reference_factory
+    from carla_sim.runner import run_scenario
+
+    summary = run_scenario(
+        os.path.join(REPO_ROOT, "carla_sim", "scenarios", "tls_downgrade.json"),
+        backend="mock",
+        output_dir=str(tmp_path),
+        run_id="tls_vuln",
+    )
+    attack = summary["attacks"][0]
+    assert attack["type"] == "tls_downgrade"
+    assert attack["success"] is True
+    assert attack["reason"] == "tls_downgraded"
+    assert attack["counters"]["downgraded_handshakes"] >= 1
+    assert summary["metrics"]["tls_downgraded"] >= 1
+    assert summary["cloud"]["tls_negotiated_version"] == "TLS1.0"
+    assert "RC4" in summary["cloud"]["tls_negotiated_cipher"]
+
+    hardened_scenario = _scenario(
+        "tls_hardened",
+        duration=6.0,
+        cloud_layer={"enabled": True, "hardened": True},
+        attacks=[
+            {
+                "type": "tls_downgrade",
+                "start": 1.0,
+                "duration": 4.0,
+                "params": {"period_ticks": 20},
+            }
+        ],
+    )
+    hardened_summary = run_scenario(
+        hardened_scenario,
+        backend="mock",
+        write_artifacts=False,
+        controller_factory=reference_factory,
+        run_id="tls_hard",
+    )
+    hardened_attack = hardened_summary["attacks"][0]
+    assert hardened_attack["success"] is False
+    assert hardened_attack["counters"]["rejected_handshakes"] >= 1
+    assert hardened_attack["counters"]["downgraded_handshakes"] == 0
+    assert hardened_summary["metrics"]["tls_rejected"] >= 1
+    assert hardened_summary["cloud"]["tls_negotiated_version"] == "TLS1.3"
+
+
+def test_app_replay_scenario_vulnerable_and_hardened(tmp_path):
+    from carla_sim.examples.reference_controller import create_controller as reference_factory
+    from carla_sim.runner import run_scenario
+
+    summary = run_scenario(
+        os.path.join(REPO_ROOT, "carla_sim", "scenarios", "app_replay.json"),
+        backend="mock",
+        output_dir=str(tmp_path),
+        run_id="replay_vuln",
+    )
+    attack = summary["attacks"][0]
+    assert attack["type"] == "app_replay"
+    assert attack["success"] is True
+    assert attack["reason"] == "replay_accepted"
+    assert attack["counters"]["replay_accepted"] >= 1
+    assert summary["metrics"]["replay_accepted"] >= 1
+
+    hardened_scenario = _scenario(
+        "replay_hardened",
+        duration=6.0,
+        cloud_layer={"enabled": True, "hardened": True},
+        attacks=[
+            {
+                "type": "app_replay",
+                "start": 1.0,
+                "duration": 4.0,
+                "params": {"interval_ticks": 10, "method": "UnlockDoor"},
+            }
+        ],
+    )
+    hardened_summary = run_scenario(
+        hardened_scenario,
+        backend="mock",
+        write_artifacts=False,
+        controller_factory=reference_factory,
+        run_id="replay_hard",
+    )
+    hardened_attack = hardened_summary["attacks"][0]
+    assert hardened_attack["success"] is False
+    assert hardened_attack["counters"]["replay_accepted"] == 0
+    assert hardened_attack["counters"]["replay_rejected"] >= 1
+    assert hardened_summary["metrics"]["replay_rejected"] >= 1
+
+
+def test_ota_firmware_replace_scenario_vulnerable_and_hardened(tmp_path):
+    from carla_sim.examples.reference_controller import create_controller as reference_factory
+    from carla_sim.runner import run_scenario
+
+    summary = run_scenario(
+        os.path.join(REPO_ROOT, "carla_sim", "scenarios", "ota_firmware_replace.json"),
+        backend="mock",
+        output_dir=str(tmp_path),
+        run_id="ota_vuln",
+    )
+    attack = summary["attacks"][0]
+    assert attack["type"] == "ota_firmware_replace"
+    assert attack["success"] is True
+    assert attack["reason"] == "firmware_accepted"
+    assert attack["counters"]["firmware_accepted"] >= 1
+    assert summary["metrics"]["ota_firmware_accepted"] >= 1
+    assert summary["cloud"]["active_firmware"] == "attacker-1.0.0"
+
+    hardened_scenario = _scenario(
+        "ota_hardened",
+        duration=6.0,
+        cloud_layer={"enabled": True, "hardened": True},
+        attacks=[
+            {
+                "type": "ota_firmware_replace",
+                "start": 1.0,
+                "duration": 4.0,
+                "params": {
+                    "interval_ticks": 20,
+                    "firmware_version": "attacker-1.0.0",
+                    "signature_valid": False,
+                },
+            }
+        ],
+    )
+    hardened_summary = run_scenario(
+        hardened_scenario,
+        backend="mock",
+        write_artifacts=False,
+        controller_factory=reference_factory,
+        run_id="ota_hard",
+    )
+    hardened_attack = hardened_summary["attacks"][0]
+    assert hardened_attack["success"] is False
+    assert hardened_attack["counters"]["firmware_accepted"] == 0
+    assert hardened_attack["counters"]["firmware_rejected"] >= 1
+    assert hardened_attack["counters"]["signature_failures"] >= 1
+    assert hardened_summary["metrics"]["ota_firmware_rejected"] >= 1
+    assert hardened_summary["cloud"]["active_firmware"] == "1.0.0"
+
+
+
 SCENARIO_NAMES = [
     "baseline",
     "gnss_spoof",
@@ -982,6 +1202,9 @@ SCENARIO_NAMES = [
     "someip_uds_vulnerable",
     "someip_uds_hardened",
     "scenario_ghost_vehicle",
+    "tls_downgrade",
+    "app_replay",
+    "ota_firmware_replace",
 ]
 
 
@@ -1003,6 +1226,16 @@ def test_all_scenario_files_load_and_validate():
     can_dos = load_scenario(os.path.join(REPO_ROOT, "carla_sim", "scenarios", "can_dos.json"))
     assert can_dos["bus"]["enabled"] is True
     assert can_dos["bus"]["kind"] == "can"
+    for name, attack_type in (
+        ("tls_downgrade", "tls_downgrade"),
+        ("app_replay", "app_replay"),
+        ("ota_firmware_replace", "ota_firmware_replace"),
+    ):
+        cloud_scenario = load_scenario(
+            os.path.join(REPO_ROOT, "carla_sim", "scenarios", f"{name}.json")
+        )
+        assert cloud_scenario["cloud_layer"]["enabled"] is True
+        assert cloud_scenario["attacks"][0]["type"] == attack_type
 
 
 def test_reference_controller_steers_against_gnss_spoof():

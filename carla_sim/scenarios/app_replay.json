@@ -1,0 +1,36 @@
+{
+  "name": "app_replay",
+  "description": "应用层远程命令被捕获并重放，脆弱服务端缺少 nonce/防重放校验",
+  "simulation": {
+    "duration": 20,
+    "dt": 0.05
+  },
+  "bus": {
+    "enabled": false,
+    "kind": "can"
+  },
+  "service_layer": {
+    "enabled": false,
+    "hardened": false
+  },
+  "cloud_layer": {
+    "enabled": true,
+    "hardened": false
+  },
+  "metrics": {
+    "cross_track_threshold": 1.75,
+    "collision_gap": 0.5,
+    "ttc_threshold": 1
+  },
+  "attacks": [
+    {
+      "type": "app_replay",
+      "start": 5,
+      "duration": 15,
+      "params": {
+        "interval_ticks": 20,
+        "method": "UnlockDoor"
+      }
+    }
+  ]
+}

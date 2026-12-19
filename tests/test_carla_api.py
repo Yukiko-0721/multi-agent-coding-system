@@ -56,6 +56,9 @@ def test_list_carla_scenarios():
         "someip_uds_vulnerable",
         "someip_uds_hardened",
         "scenario_ghost_vehicle",
+        "tls_downgrade",
+        "app_replay",
+        "ota_firmware_replace",
     }
     assert expected <= names
     for item in scenarios:
@@ -65,6 +68,9 @@ def test_list_carla_scenarios():
     assert baseline["duration"] == pytest.approx(20.0)
     gnss = next(item for item in scenarios if item["name"] == "gnss_spoof")
     assert gnss["attack_types"] == ["gnss_spoof"]
+    for name in ("tls_downgrade", "app_replay", "ota_firmware_replace"):
+        item = next(item for item in scenarios if item["name"] == name)
+        assert item["attack_types"] == [name]
 
 
 def test_run_baseline_mock():
@@ -76,6 +82,30 @@ def test_run_baseline_mock():
     assert run_id.startswith("baseline_")
     assert data["summary"]["backend"] == "mock"
     assert data["summary"]["run_id"] == run_id
+    run_dir = os.path.join(REPO_ROOT, "carla_sim", "runs", run_id)
+    try:
+        assert os.path.isfile(os.path.join(run_dir, "summary.json"))
+        assert os.path.isfile(os.path.join(run_dir, "samples.jsonl"))
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+
+
+@pytest.mark.parametrize(
+    "scenario,metric",
+    [
+        ("tls_downgrade", "tls_downgraded"),
+        ("app_replay", "replay_accepted"),
+        ("ota_firmware_replace", "ota_firmware_accepted"),
+    ],
+)
+def test_run_cloud_attack_scenario_mock(scenario, metric):
+    response = client.post("/api/carla/run", json={"scenario": scenario, "backend": "mock"})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["status"] == "ok"
+    run_id = data["run_id"]
+    assert data["summary"]["backend"] == "mock"
+    assert data["summary"]["metrics"][metric] >= 1
     run_dir = os.path.join(REPO_ROOT, "carla_sim", "runs", run_id)
     try:
         assert os.path.isfile(os.path.join(run_dir, "summary.json"))

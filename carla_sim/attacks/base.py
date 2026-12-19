@@ -16,6 +16,7 @@ class AttackContext:
     metrics_cfg: dict
     dt: float
     origin: dict = field(default_factory=dict)
+    cloud_layer: Optional[object] = None
 
 
 def number_param(params: dict, key: str, default: float) -> float:
